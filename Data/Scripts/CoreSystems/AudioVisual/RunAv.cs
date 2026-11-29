@@ -963,10 +963,9 @@ namespace CoreSystems.Support
                             trailCount--;
                             Trails.Push(trail);
                         }
+                        if (remove)
+                            av.TrailSteps.Remove(j);
                     }
-
-                    if (remove) 
-                        av.TrailSteps.Dequeue();
                 }
 
                 if (trailCount == 0 && shrinkCnt == 0 && av.MarkForClose)
