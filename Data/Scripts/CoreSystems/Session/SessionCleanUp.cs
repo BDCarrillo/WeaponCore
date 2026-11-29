@@ -214,11 +214,19 @@ namespace CoreSystems
                 s.EmitterPool?.Clear();
             SoundsToClean.Clear();
 
-            foreach (var c in CameraChannelMappings) {
-                CameraOnClose(c.Key);
+            foreach (var c in CameraChannelMappings)
+            {
                 CameraOnMarkForClose(c.Key);
+                CameraOnClose(c.Key);
             }
             CameraChannelMappings.Clear();
+
+            foreach (var c in DecoyMap)
+            {
+                DecoyOnMarkForClose(c.Key);
+                DecoyOnClose(c.Key);
+            }
+            DecoyMap.Clear();
 
             DsUtil.Purge();
             DsUtil2.Purge();

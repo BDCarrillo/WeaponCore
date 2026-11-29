@@ -358,6 +358,7 @@ namespace CoreSystems.Support
                     AdvBillboards.RemoveAtFast(i);
                     av.Av.AdvBillboards = null;
                     av.Clean();
+                    AvAdvBillboardsEffectPool.Push(av);
                     continue;
                 }
 
