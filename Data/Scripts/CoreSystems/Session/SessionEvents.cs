@@ -231,6 +231,8 @@ namespace CoreSystems
             term.CustomDataChanged -= DecoyCustomDataChanged;
             term.AppendingCustomInfo -= DecoyAppendingCustomInfo;
             myEntity.OnMarkForClose -= DecoyOnMarkForClose;
+
+            DecoyMap.Remove(myEntity);
         }
 
         private void DecoyCustomDataChanged(IMyTerminalBlock term)
@@ -305,6 +307,8 @@ namespace CoreSystems
             term.CustomDataChanged -= CameraCustomDataChanged;
             term.AppendingCustomInfo -= CameraAppendingCustomInfo;
             myEntity.OnMarkForClose -= CameraOnMarkForClose;
+
+            CameraChannelMappings.Remove(myEntity as MyCubeBlock);
         }
 
         private void CameraCustomDataChanged(IMyTerminalBlock term)
