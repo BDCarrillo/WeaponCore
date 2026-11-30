@@ -87,6 +87,49 @@ namespace CoreSystems.Projectiles
                 Session.I.WaterMap.TryGetValue(info.MyPlanet.EntityId, out water);
             MyEntity closestFutureEnt = null;
             IMyTerminalBlock iShield = null;
+
+            if (Session.I.NEShieldApiLoaded && Session.I.NESApi.IsReady && !ignoreGrids && !goCritical && (!info.EwarActive || aConst.EwarType == Dot || aConst.EwarType == Emp))
+            {
+                var shrapnelSpawn = p.Info.IsFragment && p.Info.PrevRelativeAge <= -1;
+                var shotOrigin = shrapnelSpawn && coreEntity != null ? coreEntity.PositionComp.WorldMatrixRef.Translation : info.Origin;
+                var firingGridId = firingCube != null && firingCube.CubeGrid != null ? firingCube.CubeGrid.EntityId : 0L;
+                var neHit = lineCheck
+                    ? Session.I.NESApi.IntersectLine(p.Beam, shotOrigin, firingGridId, selfDamage)
+                    : Session.I.NESApi.IntersectSphere(p.PruneSphere, shotOrigin, firingGridId, selfDamage);
+
+                if (neHit.HasValue)
+                {
+                    info.ShieldKeepBypass = true;
+                    if (!info.ShieldBypassed)
+                    {
+                        var nePool = HitEntityArrayPool[Environment.CurrentManagedThreadId];
+                        var neHitEntity = nePool.Count > 0 ? nePool.Pop() : new HitEntity();
+                        neHitEntity.Pool = nePool;
+                        neHitEntity.Info = info;
+                        neHitEntity.EventType = NEShield;
+                        neHitEntity.Entity = neHit.Value.Item1;
+                        neHitEntity.ShieldEntity = neHit.Value.Item1;
+                        neHitEntity.Hit = true;
+                        neHitEntity.HitPos = neHit.Value.Item2;
+                        neHitEntity.ShieldHitAngle = neHit.Value.Item3;
+                        neHitEntity.HitDist = neHit.Value.Item4;
+                        neHitEntity.Intersection = p.Beam;
+                        neHitEntity.SphereCheck = !lineCheck;
+                        neHitEntity.PruneSphere = p.PruneSphere;
+                        neHitEntity.DamageOverTime = aConst.EwarType == Dot;
+
+                        if (shieldByPass)
+                        {
+                            info.ShieldBypassed = true;
+                            info.ShieldResistMod = 1f;
+                            info.ShieldBypassMod = aConst.ShieldDamageBypassMod;
+                        }
+
+                        info.HitList.Add(neHitEntity);
+                    }
+                }
+            }
+
             for (int i = 0; i < collectionCount; i++)
             {
                 var ent = lineCheck ? p.MySegmentList[i].Element : entityCollection[i];
@@ -562,7 +605,7 @@ namespace CoreSystems.Projectiles
 
                 if (hitEntity != null)
                 {
-                    if (info.ShieldBypassed && hitEntity.EventType != Shield)
+                    if (info.ShieldBypassed && hitEntity.EventType != Shield && hitEntity.EventType != NEShield)
                         info.ShieldBypassedHitOther = true;
 
                     var hitEnt = hitEntity.EventType != Shield ? ent : (MyEntity)shieldInfo.Value.Item1;
@@ -845,6 +888,11 @@ namespace CoreSystems.Projectiles
                         if (cube?.CubeGrid?.Physics != null)
                             lastHitVel = cube.CubeGrid.Physics.LinearVelocity;
                     }
+                    else if (hitEntity.EventType == NEShield)
+                    {
+                        if (hitEntity.Entity?.Physics != null)
+                            lastHitVel = hitEntity.Entity.Physics.LinearVelocity;
+                    }
                     else if (hitEntity.Projectile != null)
                         lastHitVel = hitEntity.Projectile?.Velocity ?? Vector3D.Zero;
                     else if (hitEntity.Entity?.Physics != null)
@@ -852,7 +900,7 @@ namespace CoreSystems.Projectiles
                     else lastHitVel = Vector3D.Zero;
 
                     Vector3D visualHitPos;
-                    if (hitEntity.Entity is MyCubeGrid)
+                    if (hitEntity.EventType != NEShield && hitEntity.Entity is MyCubeGrid)
                     {
                         IHitInfo hitInfo = null;
                         if (Session.I.HandlesInput && hitEntity.HitPos.HasValue && Vector3D.DistanceSquared(hitEntity.HitPos.Value, Session.I.CameraPos) < 22500 && Session.I.CameraFrustrum.Contains(hitEntity.HitPos.Value) != ContainmentType.Disjoint)
@@ -867,7 +915,7 @@ namespace CoreSystems.Projectiles
                     else visualHitPos = hitEntity.HitPos ?? p.Beam.To;
                     if (p.EnableAv) 
                     {
-                        info.AvShot.LastHitShield = hitEntity.EventType == Shield;
+                        info.AvShot.LastHitShield = hitEntity.EventType == Shield || hitEntity.EventType == NEShield;
                         info.AvShot.ShieldHitAngle = hitEntity.ShieldHitAngle;
                         info.AvShot.Hit = new Hit { Entity = hitEntity.Entity, EventType = hitEntity.EventType, HitTick = Session.I.Tick, HitVelocity = lastHitVel, LastHit = visualHitPos, SurfaceHit = visualHitPos};
                     }
@@ -941,14 +989,14 @@ namespace CoreSystems.Projectiles
                 var grid = ent as MyCubeGrid;
                 var voxel = ent as MyVoxelBase;
 
-                if (triggerEvent && ent != null && (info.Ai.Targets.ContainsKey(ent) || shield != null))
+                if (triggerEvent && ent != null && (info.Ai.Targets.ContainsKey(ent) || shield != null || hitEnt.EventType == NEShield))
                     hitEnt.PulseTrigger = true;
                 else if (hitEnt.Projectile != null)
                     dist = hitEnt.HitDist.Value;
-                else if (shield != null)
+                else if (shield != null || hitEnt.EventType == NEShield)
                 {
                     hitEnt.Hit = true;
-                    dist = hitEnt.HitDist.Value;
+                    dist = hitEnt.EventType == NEShield && hitEnt.SphereCheck ? -1.0 : hitEnt.HitDist.Value;
                     info.ShieldInLine = true;
                 }
                 else if (grid != null)

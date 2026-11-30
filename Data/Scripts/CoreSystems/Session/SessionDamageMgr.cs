@@ -88,6 +88,9 @@ namespace CoreSystems
                         case HitEntity.Type.Shield:
                             DamageShield(hitEnt, info);
                             continue;
+                        case HitEntity.Type.NEShield:
+                            DamageNEShield(hitEnt, info);
+                            continue;
                         case HitEntity.Type.Grid:
                             DamageGrid(hitEnt, info);
                             continue;
@@ -366,6 +369,151 @@ namespace CoreSystems
             }
         }
 
+        private void DamageNEShield(HitEntity hitEnt, ProInfo info)
+        {
+            if (hitEnt.Entity == null || !hitEnt.HitPos.HasValue)
+                return;
+            if (!info.ShieldBypassed)
+                info.ObjectsHit++;
+
+            var directDmgGlobal = Settings.Enforcement.DirectDamageModifer;
+            var areaDmgGlobal = Settings.Enforcement.AreaDamageModifer;
+            var shieldDmgGlobal = Settings.Enforcement.ShieldDamageModifer;
+
+            var damageScale = 1d * directDmgGlobal;
+            var distTraveled = info.AmmoDef.Const.IsBeamWeapon ? hitEnt.HitDist ?? info.DistanceTraveled : info.DistanceTraveled;
+            var fallOff = info.AmmoDef.Const.FallOffScaling && distTraveled > info.AmmoDef.Const.FallOffDistance;
+
+            if (info.AmmoDef.Const.VirtualBeams)
+                damageScale *= info.Weapon.WeaponCache.Hits;
+            var damageType = info.AmmoDef.DamageScales.Shields.Type;
+            var heal = damageType == ShieldDef.ShieldType.Heal;
+            var energy = info.AmmoDef.Const.EnergyShieldDmg;
+            var isEmp = info.EwarActive && info.AmmoDef.Const.EwarType == WeaponDefinition.AmmoDef.EwarDef.EwarType.Emp;
+            var detonateOnEnd = info.AmmoDef.AreaOfDamage.EndOfLife.Enable && info.RelativeAge >= info.AmmoDef.AreaOfDamage.EndOfLife.MinArmingTime && !info.ShieldBypassed;
+            var areaDamage = info.AmmoDef.AreaOfDamage.ByBlockHit.Enable;
+            var scaledBaseDamage = info.BaseDamagePool * damageScale;
+            var priDamage = scaledBaseDamage * info.AmmoDef.Const.ShieldModifier * shieldDmgGlobal * info.ShieldResistMod * info.ShieldBypassMod;
+
+            var areafalloff = info.AmmoDef.AreaOfDamage.ByBlockHit.Falloff;
+            var aoeMaxAbsorb = info.AmmoDef.Const.AoeMaxAbsorb;
+            var unscaledAoeDmg = info.AmmoDef.Const.ByBlockHitDamage;
+            var aoeRadius = (float)info.AmmoDef.Const.ByBlockHitRadius;
+
+            var detfalloff = info.AmmoDef.AreaOfDamage.EndOfLife.Falloff;
+            var detmaxabsorb = info.AmmoDef.Const.DetMaxAbsorb;
+            var unscaledDetDmg = info.AmmoDef.Const.EndOfLifeDamage;
+            var detradius = info.AmmoDef.Const.EndOfLifeRadius;
+
+            if (fallOff)
+            {
+                var fallOffMultiplier = MathHelperD.Clamp(1.0 - ((distTraveled - info.AmmoDef.Const.FallOffDistance) / (info.AmmoDef.Const.MaxTrajectory - info.AmmoDef.Const.FallOffDistance)), info.AmmoDef.DamageScales.FallOff.MinMultipler, 1);
+                priDamage *= fallOffMultiplier;
+            }
+
+            if (detonateOnEnd)
+            {
+                switch (detfalloff)
+                {
+                    case Falloff.Pooled:
+                        unscaledDetDmg *= 1;
+                        break;
+                    case Falloff.NoFalloff:
+                        unscaledDetDmg *= detradius;
+                        break;
+                    case Falloff.Linear:
+                        unscaledDetDmg *= detradius * 0.55f;
+                        break;
+                    case Falloff.Curve:
+                        unscaledDetDmg *= detradius * 0.81f;
+                        break;
+                    case Falloff.InvCurve:
+                        unscaledDetDmg *= detradius * 0.39f;
+                        break;
+                    case Falloff.Squeeze:
+                        unscaledDetDmg *= detradius * 0.22f;
+                        break;
+                    case Falloff.Exponential:
+                        unscaledDetDmg *= detradius * 0.29f;
+                        break;
+                }
+            }
+            var detonateDamage = detonateOnEnd && info.ShieldBypassMod >= 1 ? (unscaledDetDmg * info.AmmoDef.Const.ShieldModifier * areaDmgGlobal * shieldDmgGlobal) * info.ShieldResistMod : 0;
+            if (detonateDamage >= detmaxabsorb && detmaxabsorb > 0)
+                detonateDamage = detmaxabsorb;
+
+            if (areaDamage)
+            {
+                switch (areafalloff)
+                {
+                    case Falloff.Pooled:
+                        unscaledAoeDmg *= 1;
+                        break;
+                    case Falloff.NoFalloff:
+                        unscaledAoeDmg *= aoeRadius;
+                        break;
+                    case Falloff.Linear:
+                        unscaledAoeDmg *= aoeRadius * 0.55f;
+                        break;
+                    case Falloff.Curve:
+                        unscaledAoeDmg *= aoeRadius * 0.81f;
+                        break;
+                    case Falloff.InvCurve:
+                        unscaledAoeDmg *= aoeRadius * 0.39f;
+                        break;
+                    case Falloff.Squeeze:
+                        unscaledAoeDmg *= aoeRadius * 0.22f;
+                        break;
+                    case Falloff.Exponential:
+                        unscaledAoeDmg *= aoeRadius * 0.29f;
+                        break;
+                }
+            }
+            var radiantDamage = areaDamage && info.ShieldBypassMod >= 1 ? (unscaledAoeDmg * info.AmmoDef.Const.ShieldModifier * areaDmgGlobal * shieldDmgGlobal) * info.ShieldResistMod : 0;
+            if (radiantDamage >= aoeMaxAbsorb && aoeMaxAbsorb > 0)
+                radiantDamage = aoeMaxAbsorb;
+
+            var attackerId = info.Weapon?.Comp?.CoreEntity != null ? info.Weapon.Comp.CoreEntity.EntityId : 0L;
+            var overflow = NESApi.DamageShield(
+                hitEnt.Entity,
+                hitEnt.HitPos.Value,
+                attackerId,
+                (float)priDamage,
+                (float)(detonateDamage + radiantDamage),
+                energy,
+                heal,
+                isEmp,
+                (float)info.AmmoDef.Const.ShieldHeatScaler);
+
+            var totalDamage = priDamage + detonateDamage + radiantDamage;
+            var absorbed = Math.Max(0d, totalDamage - overflow);
+            info.DamageDoneShld += (long)absorbed;
+
+            if (GlobalDamageHandlerActive && absorbed > 0d)
+            {
+                info.ProHits = info.ProHits != null && ProHitPool.Count > 0 ? ProHitPool.Pop() : new List<MyTuple<Vector3D, object, float>>();
+                info.ProHits.Add(new MyTuple<Vector3D, object, float>(hitEnt.HitPos.Value, hitEnt.Entity, (float)absorbed));
+            }
+
+            if (heal)
+            {
+                info.BaseDamagePool = 0;
+                return;
+            }
+
+            if (info.EwarActive)
+                info.BaseDamagePool -= 1;
+            else if (overflow <= 0f)
+            {
+                if (!info.ShieldBypassed)
+                    info.BaseDamagePool = 0;
+                else
+                    info.BaseDamagePool -= (info.BaseDamagePool * info.ShieldResistMod) * info.ShieldBypassMod;
+            }
+            else
+                info.BaseDamagePool = overflow;
+        }
+
         private void DamageGrid(HitEntity hitEnt, ProInfo t)
         {
 
@@ -491,6 +639,7 @@ namespace CoreSystems
                 var largeGrid = grid.GridSizeEnum == MyCubeSize.Large;
                 var gridSizeBuff = grid.GridSizeEnum == MyCubeSize.Large ? Settings.Enforcement.LargeGridDamageMultiplier : Settings.Enforcement.SmallGridDamageMultiplier;
                 var partialShield = t.ShieldInLine && !t.ShieldBypassed && SApi.MatchEntToShieldFast(grid, true) != null;
+                var nePartialShield = t.ShieldInLine && !t.ShieldBypassed && NEShieldApiLoaded && NESApi.IsReady && NESApi.IsGridProtected(grid);
                 if (!Settings.Enforcement.DisableSmallVsLargeBuff && t.Ai.AiType == Ai.AiTypes.Grid && grid.GridSizeEnum != t.Ai.GridEntity.GridSizeEnum && t.Ai.GridEntity.GridSizeEnum == MyCubeSize.Large && aConst.SmallGridDmgScale < 0 && aConst.LargeGridDmgScale < 0)
                     smallVsLargeBuff = 0.25f;
 
@@ -655,7 +804,7 @@ namespace CoreSystems
                     {
                         var block = dbc[k];
 
-                        if (partialShield && SApi.IsBlockProtected(block))
+                        if (nePartialShield || (partialShield && SApi.IsBlockProtected(block)))
                             earlyExit = true;
 
                         if (earlyExit)

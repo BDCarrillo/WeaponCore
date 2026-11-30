@@ -314,6 +314,8 @@ namespace CoreSystems
             TargetUi = null;
             Placer = null;
             SApi.Unload();
+            if (NEShieldApiLoaded)
+                NESApi.Unload();
             if (WaterApiLoaded)
                 WApi.Unregister();
             if (ToolCoreModApiLoaded)

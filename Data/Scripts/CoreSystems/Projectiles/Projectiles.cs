@@ -548,7 +548,8 @@ namespace CoreSystems.Projectiles
                 info.ShieldBypassed = info.ShieldKeepBypass;
                 info.ShieldKeepBypass = false;
 
-                if (target.TargetState == Target.TargetStates.IsProjectile || lineCheck && p.MySegmentList.Count > 0 || !lineCheck && p.MyEntityList.Count > 0)
+                var neShieldCheck = Session.I.NEShieldApiLoaded && Session.I.NESApi.IsReady && Session.I.NESApi.HasActiveShields();
+                if (target.TargetState == Target.TargetStates.IsProjectile || lineCheck && p.MySegmentList.Count > 0 || !lineCheck && p.MyEntityList.Count > 0 || neShieldCheck)
                 {
                     InitialHitCheck(p, lineCheck);
                 }
