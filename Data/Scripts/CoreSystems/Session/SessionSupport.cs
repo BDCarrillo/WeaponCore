@@ -1191,6 +1191,8 @@ namespace CoreSystems
                     WaterMod = true;
                 else if (mod.PublishedFileId == 3514216428 || mod.GetPath().Contains("AppData\\Roaming\\SpaceEngineers\\Mods\\NerdShieldsFramework"))
                     NerdShieldMod = true;
+                else if (mod.PublishedFileId == 3651874886 || mod.PublishedFileId == 3842738582 || (!string.IsNullOrEmpty(modPath) && modPath.IndexOf("NE Shields", StringComparison.OrdinalIgnoreCase) >= 0))
+                    NEShieldMod = true;
                 else if (mod.PublishedFileId == 3040438530 || mod.GetPath().Contains("AppData\\Roaming\\SpaceEngineers\\Mods\\ToolCore"))
                     ToolCoreMod = true;
                 if (mod.Name.Contains("VanillaToWCConverter") || mod.PublishedFileId == 3763050326)

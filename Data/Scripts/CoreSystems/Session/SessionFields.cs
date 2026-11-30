@@ -76,6 +76,7 @@ namespace CoreSystems
         internal readonly TargetCompare TargetCompare = new TargetCompare();
         internal readonly WaterModAPI WApi = new WaterModAPI();
         internal readonly NerdShieldAPI NSApi = new NerdShieldAPI();
+        internal readonly NEShieldAPI NESApi = new NEShieldAPI();
         internal readonly TCApi TCApi = new TCApi();
 
         internal readonly CustomHitInfo CustomHitInfo = new CustomHitInfo();
@@ -496,6 +497,8 @@ namespace CoreSystems
         internal bool ShieldMod;
         internal bool NerdShieldMod;
         internal bool NerdShieldApiLoaded;
+        internal bool NEShieldMod;
+        internal bool NEShieldApiLoaded;
         internal bool ShieldApiLoaded;
         internal bool WaterApiLoaded;
         internal bool ToolCoreMod;

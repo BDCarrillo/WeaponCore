@@ -417,6 +417,7 @@ namespace CoreSystems.Support
         public enum Type
         {
             Shield,
+            NEShield,
             Grid,
             Voxel,
             Destroyable,

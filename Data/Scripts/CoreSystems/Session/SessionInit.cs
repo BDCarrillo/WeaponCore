@@ -92,6 +92,12 @@ namespace CoreSystems
                 NSApi.LoadData();
             }
 
+            if (NEShieldMod && !NEShieldApiLoaded)
+            {
+                NEShieldApiLoaded = true;
+                NESApi.Load();
+            }
+
             if (ToolCoreMod && !ToolCoreModApiLoaded)
             {
                 ToolCoreModApiLoaded = true;

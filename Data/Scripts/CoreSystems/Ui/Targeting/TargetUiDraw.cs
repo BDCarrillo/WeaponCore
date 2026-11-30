@@ -566,6 +566,10 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
                     if (shield != null)
                         check = grid.IsSameConstructAs(shield.CubeGrid);
                 }
+                else if (!check && hitEnt.EventType == HitEntity.Type.NEShield && bothGrids)
+                {
+                    check = Session.I.NESApi.IsSameShield(hitGrid, grid);
+                }
 
                 if (!check) continue;
                 HitMarkerColor = Color.White;
@@ -953,7 +957,10 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
             else state.Engagement = 2;
 
             MyTuple<bool, bool, float, float, float, int> shieldInfo = new MyTuple<bool, bool, float, float, float, int>();
+            var useNeShieldHud = !s.ShieldApiLoaded && s.NEShieldApiLoaded && s.NESApi.IsReady;
+            MyTuple<bool, float, float, float, float> neShieldInfo = new MyTuple<bool, float, float, float, float>();
             if (s.ShieldApiLoaded) shieldInfo = s.SApi.GetShieldInfo(target);
+            else if (useNeShieldHud) neShieldInfo = s.NESApi.GetShieldInfo(target);
             if (shieldInfo.Item1)
             {
                 var modInfo = s.SApi.GetModulationInfo(target);
@@ -963,6 +970,13 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
                 state.ShieldHeat = shieldInfo.Item6 / 10;
                 state.ShieldMod = modValue;
                 state.ShieldHealth = (float)Math.Round(shieldInfo.Item5);
+            }
+            else if (neShieldInfo.Item1)
+            {
+                state.ShieldFaces = Vector3I.Zero;
+                state.ShieldHeat = (int)Math.Min(10f, neShieldInfo.Item3 / 10f);
+                state.ShieldMod = 0;
+                state.ShieldHealth = (float)Math.Round(neShieldInfo.Item2);
             }
             else
             {
@@ -990,6 +1004,14 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
                         shieldBonus = shieldInfo.Item5 > myShieldInfo.Item5 ? 1 : -1;
                     else if (shieldInfo.Item1) shieldBonus = 1;
                     else if (myShieldInfo.Item1) shieldBonus = -1;
+                }
+                else if (useNeShieldHud)
+                {
+                    var myNeShieldInfo = s.NESApi.GetShieldInfo(ai.GridEntity);
+                    if (neShieldInfo.Item1 && myNeShieldInfo.Item1)
+                        shieldBonus = neShieldInfo.Item2 > myNeShieldInfo.Item2 ? 1 : -1;
+                    else if (neShieldInfo.Item1) shieldBonus = 1;
+                    else if (myNeShieldInfo.Item1) shieldBonus = -1;
                 }
 
                 if (targetInfo.Item1 > 5) state.ThreatLvl = shieldBonus < 0 ? 8 : 9;

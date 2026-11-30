@@ -417,7 +417,7 @@ namespace CoreSystems.Support
                         a.Shrink();
                     else if (aConst.IsBeamWeapon && !(a.MuzzleId != 0 && (aConst.ConvergeBeams || aConst.OneHitParticle)))
                     {
-                        var shieldHit = a.Hit.EventType == HitEntity.Type.Shield && aConst.ShieldHitParticle;
+                        var shieldHit = (a.Hit.EventType == HitEntity.Type.Shield || a.Hit.EventType == HitEntity.Type.NEShield) && aConst.ShieldHitParticle;
                         if (shieldHit && a.ShieldHitParticleActive || (!shieldHit && aConst.HitParticle && a.HitParticleActive))
                         {
                             MyParticleEffect effect;
@@ -1248,7 +1248,7 @@ namespace CoreSystems.Support
                 if (info.BaseDamagePool <= 0 || p.State == ProjectileState.Depleted)
                     vs.ProEnded = true;
 
-                vs.LastHitShield = intersecting && hitEntity.EventType == HitEntity.Type.Shield;
+                vs.LastHitShield = intersecting && (hitEntity.EventType == HitEntity.Type.Shield || hitEntity.EventType == HitEntity.Type.NEShield);
                 vs.Hit = new Hit { Entity = intersecting ? hitEntity.Entity : null, EventType = intersecting ? hitEntity.EventType : HitEntity.Type.Shield, HitTick = Session.I.Tick, HitVelocity = lastHitVel, LastHit = visualHitPos, SurfaceHit = visualHitPos };
                 vs.StepSize = info.DistanceTraveled - info.PrevDistanceTraveled;
                 if (aConst.ConvergeBeams)
