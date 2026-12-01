@@ -962,10 +962,12 @@ namespace CoreSystems.Support
                             trail.Step = 0;
                             remove = true;
                             trailCount--;
-                            Trails.Push(trail);
                         }
                         if (remove)
-                            av.TrailSteps.Remove(j);
+                        {
+                            av.TrailSteps.Remove(trail);
+                            Trails.Push(trail);
+                        }
                     }
                 }
 

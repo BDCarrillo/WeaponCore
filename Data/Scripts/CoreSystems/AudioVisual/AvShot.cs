@@ -26,7 +26,7 @@ namespace CoreSystems.Support
 
         internal readonly Session Session;
         internal readonly Queue<Shrink> TracerShrinks = new Queue<Shrink>(8);
-        internal readonly MyQueue<AfterTrail> TrailSteps = new MyQueue<AfterTrail>();
+        internal readonly List<AfterTrail> TrailSteps = new List<AfterTrail>();
         internal WeaponDefinition.AmmoDef AmmoDef;
         internal MyEntity PrimeEntity;
         internal MyEntity TriggerEntity;
@@ -500,7 +500,7 @@ namespace CoreSystems.Support
                 var av = Session.Av;
                 var trail = av.Trails.Count > 0 ? av.Trails.Pop() : new AfterTrail();
                 trail.TailPos = backPos;
-                TrailSteps.Enqueue(trail);
+                TrailSteps.Add(trail);
                 ++trailCount;
             }
             var idxStart = trailCount - 1;
@@ -1488,7 +1488,12 @@ namespace CoreSystems.Support
             }
 
             for (int j = TrailSteps.Count - 1; j >= 0; j--)
-                Session.Av.Trails.Push(TrailSteps[j]);
+            {
+                var trail = TrailSteps[j];
+                trail.Parent = null;
+                trail.Step = 0;
+                Session.Av.Trails.Push(trail);
+            }
 
             TrailSteps.Clear();
 
