@@ -567,6 +567,9 @@ namespace CoreSystems
             "Large_SC_LaserDrillTurret",
             "GrappleHookTurretLarge",
             "SolarSailLauncherLarge",
+            "KernovexMiningLaser",
+            "KernovexSmallMiningLaser",
+            "KernovexPrototechMiningLaser"
         };
 
         internal readonly Dictionary<string, int> VanillaLeadGroupMatch = new Dictionary<string, int>()
