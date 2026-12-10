@@ -610,7 +610,8 @@ namespace CoreSystems
                             WorldPosition = Vector3D.Lerp(newFrame.WorldPosition, oldFrame.WorldPosition, t),
                             Velocity = Vector3.Lerp(newFrame.Velocity, oldFrame.Velocity, t),
                             PrevVelocity0 = Vector3.Lerp(newFrame.PrevVelocity0, oldFrame.PrevVelocity0, t),
-                            PrevVelocity1 = Vector3.Lerp(newFrame.PrevVelocity1, oldFrame.PrevVelocity1, t)
+                            PrevVelocity1 = Vector3.Lerp(newFrame.PrevVelocity1, oldFrame.PrevVelocity1, t),
+                            InheritedSpeed = MathHelper.Lerp(newFrame.InheritedSpeed, oldFrame.InheritedSpeed, (float)t)
                         };
                     }
                     

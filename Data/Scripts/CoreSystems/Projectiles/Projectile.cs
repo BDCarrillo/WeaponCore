@@ -50,6 +50,7 @@ namespace CoreSystems.Projectiles
         internal double DistanceToSurfaceSqr;
         internal double DesiredSpeed;
         internal double MaxSpeed;
+        internal double InheritedSpeed;
         internal bool EnableAv;
         internal bool Intersecting;
         internal int DeaccelRate;
@@ -306,6 +307,7 @@ namespace CoreSystems.Projectiles
             var desiredSpeed = (Direction * DesiredSpeed);
             var relativeSpeedCap = Info.ShooterVel + desiredSpeed;
             MaxSpeed = relativeSpeedCap.Length();
+            InheritedSpeed = aConst.InheritShooterSpeed ? Math.Max(0, MaxSpeed - DesiredSpeed) : 0;
             if (aConst.AmmoSkipAccel)
             {
                 Velocity = relativeSpeedCap;
@@ -852,10 +854,23 @@ namespace CoreSystems.Projectiles
             }
 
             VelocityLengthSqr = proposedVel.LengthSquared();
+            if (aConst.BleedInheritedSpeed && InheritedSpeed > 0)
+            {
+                // Speed lost to steering thrust bleeds inherited speed, but cap clamps don't.
+                var loss = Velocity.Length() - Math.Sqrt(VelocityLengthSqr);
+                if (loss > 0)
+                {
+                    InheritedSpeed = Math.Max(0, InheritedSpeed - loss);
+                    MaxSpeed = DesiredSpeed + InheritedSpeed;
+                }
+            }
             if (VelocityLengthSqr <= DesiredSpeed * DesiredSpeed)
-                MaxSpeed = DesiredSpeed;
+                MaxSpeed = DesiredSpeed + InheritedSpeed;
 
-            var speedCap = speedCapMulti * MaxSpeed;
+            // InheritShooterSpeed: SpeedCapMulti > 1 only scales DesiredSpeed, but a SpeedCapMulti < 1 scales both.
+            var speedCap = aConst.InheritShooterSpeed
+                ? speedCapMulti * DesiredSpeed + Math.Min(speedCapMulti, 1d) * InheritedSpeed
+                : speedCapMulti * MaxSpeed;
             if (aConst.AmmoUseDrag)
             {
                 speedCap -= Info.Age * aConst.DragPerTick * deAccelMulti;

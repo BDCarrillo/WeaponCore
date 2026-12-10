@@ -470,6 +470,7 @@ namespace CoreSystems
         [ProtoMember(6)] public Vector3 RandOffsetDir;
         [ProtoMember(7)] public Vector3D OffsetTarget;
         [ProtoMember(8)] public float AngleVariance;
+        [ProtoMember(9)] public float InheritedSpeed;
     }
 
     internal struct AdvProjectilePositionSyncEntry
