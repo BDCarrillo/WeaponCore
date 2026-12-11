@@ -296,7 +296,7 @@ namespace CoreSystems.Control
             {
                 var wep = comp.Collection[i];
                 var aConst = wep.ActiveAmmoDef.AmmoDef.Const;
-                if ((wep.DelayedCycleId != -1 && wep.ActiveAmmoDef != wep.System.AmmoTypes[wep.DelayedCycleId]) || (!aConst.EnergyAmmo && aConst.MagazineSize > 1))
+                if ((wep.DelayedCycleId != -1 && wep.ActiveAmmoDef != wep.System.AmmoTypes[wep.DelayedCycleId]) || (!aConst.EnergyAmmo && aConst.MagazineSize > 1) || (aConst.MagsToLoad > 1 && wep.ProtoWeaponAmmo.CurrentAmmo < aConst.MagsToLoad * aConst.MagazineSize))
                     enable = true;             
             }
             return enable;
