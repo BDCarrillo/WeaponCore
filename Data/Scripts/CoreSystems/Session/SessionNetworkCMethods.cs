@@ -734,6 +734,11 @@ namespace CoreSystems
             {
                 p.Info.Storage.ApproachInfo.AngleVariance = frame.AngleVariance;
             }
+            if (p.Info.AmmoDef.Const.BleedInheritedSpeed)
+            {
+                p.InheritedSpeed = frame.InheritedSpeed;
+                p.MaxSpeed = p.DesiredSpeed + p.InheritedSpeed;
+            }
 
             var position = frame.WorldPosition;
             var velocity = (Vector3D)frame.Velocity;

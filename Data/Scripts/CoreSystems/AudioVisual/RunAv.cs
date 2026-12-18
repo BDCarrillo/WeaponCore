@@ -965,7 +965,7 @@ namespace CoreSystems.Support
                         }
                         if (remove)
                         {
-                            av.TrailSteps.Remove(trail);
+                            av.TrailSteps.RemoveAt(j);
                             Trails.Push(trail);
                         }
                     }

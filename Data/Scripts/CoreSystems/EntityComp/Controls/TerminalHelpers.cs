@@ -263,8 +263,8 @@ namespace CoreSystems.Control
             var valid = comp != null && comp.Platform.State == CorePlatform.PlatformState.Ready && comp.Type == CoreComponent.CompType.Weapon && comp.Data?.Repo != null;
             if (!valid || Session.I.PlayerId != comp.Data.Repo.Values.State.PlayerId && !comp.TakeOwnerShip())
                 return false;
-
-            return comp.PrimaryWeapon.ActiveAmmoDef.AmmoDef.Const.Reloadable && (comp.ConsumableSelectionPartIds.Count > 0 || comp.PrimaryWeapon.ActiveAmmoDef.AmmoDef.Const.MagazineSize > 1);
+            var aConst = comp.PrimaryWeapon.ActiveAmmoDef.AmmoDef.Const;
+            return aConst.Reloadable && (comp.ConsumableSelectionPartIds.Count > 0 || aConst.MagazineSize > 1 || aConst.MagsToLoad > 1);
         }
 
         internal static bool ControlSelectionEnabled(IMyTerminalBlock block)
@@ -296,7 +296,7 @@ namespace CoreSystems.Control
             {
                 var wep = comp.Collection[i];
                 var aConst = wep.ActiveAmmoDef.AmmoDef.Const;
-                if ((wep.DelayedCycleId != -1 && wep.ActiveAmmoDef != wep.System.AmmoTypes[wep.DelayedCycleId]) || (!aConst.EnergyAmmo && aConst.MagazineSize > 1))
+                if ((wep.DelayedCycleId != -1 && wep.ActiveAmmoDef != wep.System.AmmoTypes[wep.DelayedCycleId]) || (!aConst.EnergyAmmo && aConst.MagazineSize > 1) || (aConst.MagsToLoad > 1 && wep.ProtoWeaponAmmo.CurrentAmmo < aConst.MagsToLoad * aConst.MagazineSize))
                     enable = true;             
             }
             return enable;

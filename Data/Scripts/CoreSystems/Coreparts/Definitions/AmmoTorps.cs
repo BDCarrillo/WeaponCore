@@ -10,6 +10,16 @@ namespace Scripts
 { // Don't edit above this line
     partial class Parts
     {
+        private DamageScaleDef baselineDmgScale => new DamageScaleDef
+        {
+            Shields = new DamageScaleDef.ShieldDef
+            {
+                Modifier = -1f, // Multiplier for damage against shields.
+                Type = DamageScaleDef.ShieldDef.ShieldType.Default, // Damage vs healing against shields; Default, Heal
+                BypassModifier = -1f, // If greater than zero, the percentage of damage that will penetrate the shield.
+            },
+        };
+
         private AmmoDef TorpedoAmmo => new AmmoDef // Your ID, for slotting into the Weapon CS
         {
             AmmoMagazine = "Torpedo", // SubtypeId of physical ammo magazine. Use "Energy" for weapons without physical ammo.
@@ -20,6 +30,7 @@ namespace Scripts
             Health = 2, // How much damage the projectile can take from other projectiles (base of 1 per hit) before dying; 0 disables this and makes the projectile untargetable.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             AreaOfDamage = new AreaOfDamageDef
             {
                 EndOfLife = new EndOfLifeDef
@@ -88,6 +99,7 @@ namespace Scripts
             Health = 2, // How much damage the projectile can take from other projectiles (base of 1 per hit) before dying; 0 disables this and makes the projectile untargetable.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             AreaOfDamage = new AreaOfDamageDef
             {
                 EndOfLife = new EndOfLifeDef
@@ -156,6 +168,7 @@ namespace Scripts
             Health = 2, // How much damage the projectile can take from other projectiles (base of 1 per hit) before dying; 0 disables this and makes the projectile untargetable.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             AreaOfDamage = new AreaOfDamageDef
             {
                 EndOfLife = new EndOfLifeDef
@@ -224,6 +237,7 @@ namespace Scripts
             Health = 2, // How much damage the projectile can take from other projectiles (base of 1 per hit) before dying; 0 disables this and makes the projectile untargetable.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             AreaOfDamage = new AreaOfDamageDef
             {
                 EndOfLife = new EndOfLifeDef

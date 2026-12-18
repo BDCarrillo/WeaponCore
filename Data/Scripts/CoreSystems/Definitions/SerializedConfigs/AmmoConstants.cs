@@ -126,6 +126,8 @@ namespace CoreSystems.Support
         public readonly bool FocusEviction;
         public readonly bool FocusOnly;
         public readonly bool CheckFutureIntersection;
+        public readonly bool InheritShooterSpeed;
+        public readonly bool BleedInheritedSpeed;
         public readonly bool OverrideTarget;
         public readonly bool HasEjectEffect;
         public readonly bool EwarField;
@@ -559,6 +561,8 @@ namespace CoreSystems.Support
             PrimeEntityPool = Models(ammo.AmmoDef, wDef, out PrimeModel, out TriggerModel, out ModelPath);
 
             CheckFutureIntersection = ammo.AmmoDef.Trajectory.Smarts.CheckFutureIntersection;
+            InheritShooterSpeed = IsSmart && ammo.AmmoDef.Trajectory.Smarts.InheritShooterSpeed;
+            BleedInheritedSpeed = InheritShooterSpeed && ammo.AmmoDef.Trajectory.Smarts.BleedInheritedSpeed;
             FutureIntersectionRange = ammo.AmmoDef.Trajectory.Smarts.FutureIntersectionRange > 0 ? ammo.AmmoDef.Trajectory.Smarts.FutureIntersectionRange + CollisionSize : DesiredProjectileSpeed + CollisionSize;
 
             Energy(ammo, system, wDef, out EnergyAmmo, out MustCharge, out Reloadable, out EnergyCost, out EnergyMagSize, out ChargSize, out BurstMode, out HasShotReloadDelay, out PowerPerTick);

@@ -913,6 +913,7 @@ namespace Scripts
             BackKickForce = 10000f, // Recoil. This is applied to the Parent Grid.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             Trajectory = new TrajectoryDef
             {
                 Guidance = None, // None, Remote, TravelTo, Smart, DetectTravelTo, DetectSmart, DetectFixed
@@ -984,6 +985,7 @@ namespace Scripts
             BackKickForce = 30000f, // Recoil. This is applied to the Parent Grid.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             Trajectory = new TrajectoryDef
             {
                 Guidance = None, // None, Remote, TravelTo, Smart, DetectTravelTo, DetectSmart, DetectFixed
@@ -1059,6 +1061,7 @@ namespace Scripts
             BackKickForce = 120000f, // Recoil. This is applied to the Parent Grid.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             Trajectory = new TrajectoryDef
             {
                 MaxLifeTime = 300, // 0 is disabled, Measured in game ticks (6 = 100ms, 60 = 1 seconds, etc..). time begins at 0 and time must EXCEED this value to trigger "time > maxValue". Please have a value for this, It stops Bad things.
@@ -1159,6 +1162,7 @@ namespace Scripts
             BackKickForce = 30000f, // Recoil. This is applied to the Parent Grid.
             HardPointUsable = true, // Whether this is a primary ammo type fired directly by the turret. Set to false if this is a shrapnel ammoType and you don't want the turret to be able to select it directly.
             NoGridOrArmorScaling = true,
+            DamageScales = baselineDmgScale,
             Trajectory = new TrajectoryDef
             {
                 MaxLifeTime = 300, // 0 is disabled, Measured in game ticks (6 = 100ms, 60 = 1 seconds, etc..). time begins at 0 and time must EXCEED this value to trigger "time > maxValue". Please have a value for this, It stops Bad things.
