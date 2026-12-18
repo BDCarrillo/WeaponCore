@@ -3471,6 +3471,7 @@ namespace CoreSystems.Projectiles
 
 
                 spawn = true;
+                Vector3D fragOrigin = newOrigin;
                 if (fragAmmoDef.Const.HasAdvFragOffset || fragAmmoDef.Const.HasAdvFragOffsetRotation)
                 {
                     MatrixD matrix;
@@ -3481,7 +3482,7 @@ namespace CoreSystems.Projectiles
                         Vector3D advOffSet;
                         var offSet = fragAmmoDef.Const.FragOffset;
                         Vector3D.Rotate(ref offSet, ref matrix, out advOffSet);
-                        newOrigin += advOffSet;
+                        fragOrigin += advOffSet;
                     }
 
                     if (fragAmmoDef.Const.HasAdvFragOffsetRotation)
@@ -3498,7 +3499,7 @@ namespace CoreSystems.Projectiles
 
                 var projectiles = Session.I.Projectiles;
                 var shrapnel = projectiles.ShrapnelPool.Count > 0 ? projectiles.ShrapnelPool.Pop() : new Fragments();
-                shrapnel.Init(this, projectiles.FragmentPool, fragAmmoDef, ref newOrigin, ref pointDir);
+                shrapnel.Init(this, projectiles.FragmentPool, fragAmmoDef, ref fragOrigin, ref pointDir);
                 projectiles.ShrapnelToSpawn.Add(shrapnel);
             }
 
