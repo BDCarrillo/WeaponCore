@@ -813,6 +813,8 @@ namespace CoreSystems.Projectiles
                             bool isNormalized;
                             var newHeading = ProNavControl(Direction, Velocity, commandedAccel, aConst.PreComputedMath, out isNormalized);
                             proposedVel = Velocity + (isNormalized ? newHeading * accelMpsMulti * Session.I.DeltaStepConst : newHeading * Session.I.DeltaStepConst);
+                            clampedDirection = Vector3D.Normalize(proposedVel);
+                            //This can cause hard turns as the fallthrough else in ProNavControl outs the commanded dir
                         }
                         else if (aConst.MaxLateralThrust < 1)
                         {

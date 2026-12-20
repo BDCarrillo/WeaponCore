@@ -1142,7 +1142,7 @@ namespace CoreSystems.Api
         private static void FireWeaponBurst(MyEntity weaponBlock, bool allWeapons = true, int weaponId = 0)
         {
             var comp = weaponBlock.Components.Get<CoreComponent>() as Weapon.WeaponComponent;
-            if (comp?.Platform != null && comp.Platform.State == Ready && comp.Platform.Weapons.Count > weaponId)
+            if (comp?.Platform != null && comp.Platform.State == Ready && comp.Platform.Weapons.Count > weaponId && !comp.Platform.Weapons[weaponId].IsShooting)
             {
                 comp.ShootManager.RequestShootSync(Session.I.PlayerId, Weapon.ShootManager.RequestType.Once, Weapon.ShootManager.Signals.Once);
             }
