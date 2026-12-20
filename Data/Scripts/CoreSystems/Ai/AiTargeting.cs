@@ -1357,11 +1357,11 @@ namespace CoreSystems.Support
                             hitTmpList.Clear();
                             var oneHalfKmSqr = 2250000;
                             var lowFiVoxels = distSqr > oneHalfKmSqr && (ai.PlanetSurfaceInRange || ai.ClosestVoxelSqr <= oneHalfKmSqr);
-                            var filter = lowFiVoxels ? CollisionLayers.DefaultCollisionLayer : CollisionLayers.VoxelLod1CollisionLayer;
+                            var filter = aConst.IsSmart ? CollisionLayers.NoVoxelCollisionLayer : lowFiVoxels ? CollisionLayers.DefaultCollisionLayer : CollisionLayers.VoxelLod1CollisionLayer;
 
                             IHitInfo iHitInfo = null;
                             MyCubeGrid rayGrid = null;
-                            if (ai.AiType == AiTypes.Grid && physics.CastRay(testPos, targTestPos, out iHitInfo, CollisionLayers.NoVoxelCollisionLayer))
+                            if (ai.AiType == AiTypes.Grid && physics.CastRay(testPos, targTestPos, out iHitInfo, filter))
                             {
                                 rayGrid = iHitInfo.HitEntity?.GetTopMostParent() as MyCubeGrid;
                                 if (rayGrid != null && rayGrid.IsSameConstructAs(ai.GridEntity))
