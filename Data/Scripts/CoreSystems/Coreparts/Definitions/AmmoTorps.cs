@@ -62,7 +62,7 @@ namespace Scripts
                 MaxTrajectory = 2000, // Max Distance the projectile or beam can Travel.
                 Smarts = new SmartsDef
                 {
-                    MaxLateralThrust = 0.004363316, //15 degrees/second
+                    DegreesPerSecLimit = 15,
                     Aggressiveness = 3f, // controls how responsive tracking is, recommended value 3-5.
                     TrackingDelay = 15, // Measured in Shape diameter units traveled.
                     MaxTargets = 1, // Number of targets allowed before ending, 0 = unlimited, 1 = stay with first target when fired
@@ -131,7 +131,7 @@ namespace Scripts
                 MaxTrajectory = 2000, // Max Distance the projectile or beam can Travel.
                 Smarts = new SmartsDef
                 {
-                    MaxLateralThrust = 0.0017453f,
+                    DegreesPerSecLimit = 6,
                     Aggressiveness = 3f, // controls how responsive tracking is, recommended value 3-5.
                     TrackingDelay = 15, // Measured in Shape diameter units traveled.
                     MaxTargets = 1, // Number of targets allowed before ending, 0 = unlimited, 1 = stay with first target when fired
@@ -200,7 +200,7 @@ namespace Scripts
                 MaxTrajectory = 2000, // Max Distance the projectile or beam can Travel.
                 Smarts = new SmartsDef
                 {
-                    MaxLateralThrust = 0.0072722f,
+                    DegreesPerSecLimit = 25,
                     Aggressiveness = 3f, // controls how responsive tracking is, recommended value 3-5.
                     TrackingDelay = 15, // Measured in Shape diameter units traveled.
                     MaxTargets = 1, // Number of targets allowed before ending, 0 = unlimited, 1 = stay with first target when fired
@@ -268,7 +268,7 @@ namespace Scripts
                 MaxTrajectory = 2000, // Max Distance the projectile or beam can Travel.
                 Smarts = new SmartsDef
                 {
-                    MaxLateralThrust = 0.0034906f,
+                    DegreesPerSecLimit = 12,
                     Aggressiveness = 3f, // controls how responsive tracking is, recommended value 3-5.
                     TrackingDelay = 15, // Measured in Shape diameter units traveled.
                     MaxTargets = 1, // Number of targets allowed before ending, 0 = unlimited, 1 = stay with first target when fired

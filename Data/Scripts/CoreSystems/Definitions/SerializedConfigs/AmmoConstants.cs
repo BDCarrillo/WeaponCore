@@ -257,6 +257,7 @@ namespace CoreSystems.Support
         public readonly bool TravelTo;
         public readonly bool IsGuided;
         public readonly bool AdvancedSmartSteering;
+        public readonly bool MissileGuidanceInDegreeesPerSecondThatActuallyWorksIPromise;
         public readonly bool NoSteering;
         public readonly bool Roam;
         public readonly bool NoTargetExpire;
@@ -342,6 +343,7 @@ namespace CoreSystems.Support
         public readonly double ByBlockHitRadius;
         public readonly double ShieldModifier;
         public readonly double MaxLateralThrust;
+        public readonly double MaxTurnRate;
         public readonly double TracerLength;
         public readonly double CollisionSize;
         public readonly double SmartsDelayDistSqr;
@@ -449,7 +451,7 @@ namespace CoreSystems.Support
 
             ComputeSmarts(ammo, out IsSmart, out Roam, out NoTargetApproach, out AccelClearance, out OverrideTarget, out TargetOffSet,
                 out FocusOnly, out FocusEviction, out NoSteering, out AdvancedSmartSteering, out KeepAliveAfterTargetLoss, out NoTargetExpire, out ZeroEffortNav, out ScanRangeSqr, out OffsetMinRangeSqr,
-                out Aggressiveness, out NavAcceleration, out MinTurnSpeedSqr, out OffsetRatio, out MaxChaseTime, out MaxTargets, out OffsetTime, out IgnoreAntiSmarts, out GridsTargetSeekersTargetingThis);
+                out Aggressiveness, out NavAcceleration, out MinTurnSpeedSqr, out OffsetRatio, out MaxChaseTime, out MaxTargets, out OffsetTime, out IgnoreAntiSmarts, out GridsTargetSeekersTargetingThis, out MaxTurnRate, out MissileGuidanceInDegreeesPerSecondThatActuallyWorksIPromise);
 
             IsGuided = TravelTo || IsMine || IsDrone || IsSmart;
 
@@ -851,7 +853,7 @@ namespace CoreSystems.Support
 
         private void ComputeSmarts(WeaponSystem.AmmoType ammo, out bool isSmart, out bool roam, out bool noTargetApproach, out bool accelClearance, out bool overrideTarget, out bool targetOffSet,
             out bool focusOnly, out bool focusEviction, out bool noSteering, out bool advancedSmartSteering, out bool keepAliveAfterTargetLoss, out bool noTargetExpire, out bool zeroEffortNav, out double scanRangeSqr, out double offsetMinRangeSqr,
-            out double aggressiveness, out double navAcceleration, out double minTurnSpeedSqr, out float offsetRatio, out int maxChaseTime, out int maxTargets, out int offsetTime, out bool ignoreAntiSmarts, out bool gridsTargetSeekersTargetingThis)
+            out double aggressiveness, out double navAcceleration, out double minTurnSpeedSqr, out float offsetRatio, out int maxChaseTime, out int maxTargets, out int offsetTime, out bool ignoreAntiSmarts, out bool gridsTargetSeekersTargetingThis, out double turnRate, out bool missileGuidanceInDegreeesPerSecondThatActuallyWorksIPromise)
         {
             isSmart = ammo.AmmoDef.Trajectory.Guidance == TrajectoryDef.GuidanceType.Smart || ammo.AmmoDef.Trajectory.Guidance == TrajectoryDef.GuidanceType.DetectSmart;
 
@@ -889,6 +891,10 @@ namespace CoreSystems.Support
             ignoreAntiSmarts = ammo.AmmoDef.Trajectory.Smarts.IgnoreAntiSmarts;
 
             gridsTargetSeekersTargetingThis = ammo.AmmoDef.GridsTargetSeekersTargetingThis && ammo.AmmoDef.Health > 0;
+
+            missileGuidanceInDegreeesPerSecondThatActuallyWorksIPromise = ammo.AmmoDef.Trajectory.Smarts.DegreesPerSecLimit > 0;
+            turnRate = missileGuidanceInDegreeesPerSecondThatActuallyWorksIPromise ? ammo.AmmoDef.Trajectory.Smarts.DegreesPerSecLimit * Math.PI / 10800f : 0; //Converted to radians per tick
+
         }
 
 
