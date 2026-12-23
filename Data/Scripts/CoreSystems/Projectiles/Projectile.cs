@@ -921,7 +921,7 @@ namespace CoreSystems.Projectiles
             }
             if (VelocityLengthSqr > speedCap * speedCap) 
             {
-                proposedVel = useLegacy ? Direction : Vector3D.Normalize(proposedVel) * speedCap; //Decoupled Direction except for legacy
+                proposedVel = (useLegacy ? Direction : Vector3D.Normalize(proposedVel)) * speedCap; //Decoupled Direction except for legacy
                 VelocityLengthSqr = proposedVel.LengthSquared();
             }
             else
