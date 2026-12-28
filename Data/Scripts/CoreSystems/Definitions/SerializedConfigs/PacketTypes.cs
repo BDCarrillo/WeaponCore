@@ -488,6 +488,7 @@ namespace CoreSystems
         [ProtoMember(14)] public float? LastFragTime;
         [ProtoMember(15)] public XorShiftRandomStruct? Random;
         [ProtoMember(16)] public int? ApproachChangeCount;
+        [ProtoMember(17)] public float? TotalAcceleration;
     }
 
     internal struct AdvProjectilePositionSyncEntry

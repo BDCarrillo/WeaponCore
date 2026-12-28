@@ -237,6 +237,7 @@ namespace CoreSystems.Support
         public readonly bool SyncRandomState;
         public readonly bool SyncHealth;
         public readonly bool SyncDistanceTraveled;
+        public readonly bool SyncTotalAcceleration;
         public readonly bool SyncRelativeAge;
         public readonly bool SyncFrags;
         public readonly bool StageSyncRandom;
@@ -651,9 +652,10 @@ namespace CoreSystems.Support
             SyncRandomState = FullSync && s.SyncRandomState;
             SyncHealth = FullSync && s.SyncHealth && PdDeathSync;
             SyncDistanceTraveled = FullSync && s.SyncDistanceTraveled;
+            SyncTotalAcceleration = FullSync && s.SyncTotalAcceleration && MaxAcceleration < double.MaxValue;
             SyncRelativeAge = FullSync && s.SyncRelativeAge;
             SyncFrags = FullSync && s.SyncFrags && HasFragment;
-            SyncOthers = SyncRandomState || SyncHealth || SyncDistanceTraveled || SyncRelativeAge || SyncFrags;
+            SyncOthers = SyncRandomState || SyncHealth || SyncDistanceTraveled || SyncRelativeAge || SyncFrags || SyncTotalAcceleration;
 
             if (SyncApproachChanges)
             {

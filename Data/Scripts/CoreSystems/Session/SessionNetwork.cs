@@ -615,9 +615,10 @@ namespace CoreSystems
                             PrevVelocity0 = Vector3.Lerp(newFrame.PrevVelocity0, oldFrame.PrevVelocity0, t),
                             PrevVelocity1 = Vector3.Lerp(newFrame.PrevVelocity1, oldFrame.PrevVelocity1, t),
                             InheritedSpeed = newFrame.InheritedSpeed.HasValue || oldFrame.InheritedSpeed.HasValue ? (float?)MathHelper.Lerp(newFrame.InheritedSpeed ?? 0, oldFrame.InheritedSpeed ?? 0, (float)t) : null,
-                            RelativeAge = newFrame.RelativeAge.HasValue && oldFrame.RelativeAge.HasValue ? (float?)MathHelper.Lerp(newFrame.RelativeAge.Value, oldFrame.RelativeAge.Value, (float)t) : newFrame.RelativeAge,
-                            DistanceTraveled = newFrame.DistanceTraveled.HasValue && oldFrame.DistanceTraveled.HasValue ? (double?)(newFrame.DistanceTraveled.Value + (oldFrame.DistanceTraveled.Value - newFrame.DistanceTraveled.Value) * t) : newFrame.DistanceTraveled,
+                            RelativeAge = newFrame.RelativeAge.HasValue && oldFrame.RelativeAge.HasValue ? MathHelper.Lerp(newFrame.RelativeAge.Value, oldFrame.RelativeAge.Value, (float)t) : newFrame.RelativeAge,
+                            DistanceTraveled = newFrame.DistanceTraveled.HasValue && oldFrame.DistanceTraveled.HasValue ? (newFrame.DistanceTraveled.Value + (oldFrame.DistanceTraveled.Value - newFrame.DistanceTraveled.Value) * t) : newFrame.DistanceTraveled,
                             Health = newFrame.Health,
+                            TotalAcceleration = newFrame.TotalAcceleration.HasValue && oldFrame.TotalAcceleration.HasValue ? (newFrame.TotalAcceleration.Value + (oldFrame.TotalAcceleration.Value - newFrame.TotalAcceleration.Value) * t) : newFrame.TotalAcceleration,
                             Frags = newFrame.Frags,
                             LastFragTime = newFrame.LastFragTime,
                             Random = newFrame.Random

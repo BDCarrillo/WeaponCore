@@ -779,6 +779,7 @@ namespace CoreSystems.Support
                 [ProtoMember(12)] internal bool SyncFrags;
                 [ProtoMember(13)] internal bool UseAltPositionPatch;
                 [ProtoMember(14)] internal float AltPatchTimeConstant;
+                [ProtoMember(15)] internal bool SyncTotalAcceleration;
             }
             
             internal AmmoConstants Const;

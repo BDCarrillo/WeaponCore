@@ -311,6 +311,7 @@ namespace CoreSystems.Projectiles
                                 RelativeAge = aConst.SyncRelativeAge ? (float?)info.RelativeAge : null,
                                 DistanceTraveled = aConst.SyncDistanceTraveled ? (double?)(info.DistanceTraveled + Math.Abs(Vector3D.Dot(p.Direction, p.TravelMagnitude))) : null,
                                 Health = aConst.SyncHealth ? (float?)info.BaseHealthPool : null,
+                                TotalAcceleration = aConst.SyncTotalAcceleration ? (float?)info.TotalAcceleration : null,
                                 Frags = aConst.SyncFrags ? (int?)info.Frags : null,
                                 LastFragTime = aConst.SyncFrags ? (float?)info.LastFragTime : null,
                                 Random = aConst.SyncRandomState ? (XorShiftRandomStruct?)info.Random : null,

@@ -827,6 +827,8 @@ namespace CoreSystems
 
             if (frame.Health.HasValue)
                 info.BaseHealthPool = frame.Health.Value;
+            if (frame.TotalAcceleration.HasValue)
+                info.TotalAcceleration = frame.TotalAcceleration.Value;
             if (frame.Frags.HasValue)
                 info.Frags = frame.Frags.Value;
             if (frame.LastFragTime.HasValue)
