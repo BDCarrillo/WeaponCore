@@ -783,6 +783,8 @@ namespace CoreSystems.Support
                     frag.FromServer = false;
                     info.AdvSyncId = frag.NetId;
                     session.ProjectilesByNetId[info.AdvSyncId] = p;
+                    if (session.PendingDeltaVUsed.Remove(info.AdvSyncId))
+                        info.TotalAcceleration = double.MaxValue;
                     info.ShieldProc = frag.Random;
                     frag.TargetInfo.ApplyTo(p);
                     info.AcquiredEntity = !aConst.OverrideTarget && target.TargetState == Target.TargetStates.IsEntity;

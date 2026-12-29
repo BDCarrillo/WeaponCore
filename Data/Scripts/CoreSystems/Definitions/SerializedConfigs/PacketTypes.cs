@@ -76,7 +76,8 @@ namespace CoreSystems
         WeaponHeatSync,
         DebugTogglePacket,
         AdvProjectileStageSync,
-        ApproachStartStorageSync
+        ApproachStartStorageSync,
+        DeltaVUsedSync
     }
 
     #region Packets
@@ -130,6 +131,7 @@ namespace CoreSystems
     [ProtoInclude(55, typeof(UserTagPacket))]
     [ProtoInclude(56, typeof(AdvProjectileStageSyncPacket))]
     [ProtoInclude(57, typeof(ApproachStartStorageSyncPacket))]
+    [ProtoInclude(58, typeof(DeltaVUsedPacket))]
     public class Packet
     {
         [ProtoMember(1)] internal long EntityId;
@@ -482,13 +484,11 @@ namespace CoreSystems
         [ProtoMember(8)] public float AngleVariance;
         [ProtoMember(9)] public float? InheritedSpeed;
         [ProtoMember(10)] public float? RelativeAge;
-        [ProtoMember(11)] public double? DistanceTraveled;
-        [ProtoMember(12)] public float? Health;
-        [ProtoMember(13)] public int? Frags;
-        [ProtoMember(14)] public float? LastFragTime;
-        [ProtoMember(15)] public XorShiftRandomStruct? Random;
-        [ProtoMember(16)] public int? ApproachChangeCount;
-        [ProtoMember(17)] public float? TotalAcceleration;
+        [ProtoMember(11)] public float? Health;
+        [ProtoMember(12)] public int? Frags;
+        [ProtoMember(13)] public float? LastFragTime;
+        [ProtoMember(14)] public XorShiftRandomStruct? Random;
+        [ProtoMember(15)] public int? ApproachChangeCount;
     }
 
     internal struct AdvProjectilePositionSyncEntry
@@ -1198,5 +1198,16 @@ namespace CoreSystems
         }
     }
 
+    [ProtoContract]
+    public class DeltaVUsedPacket : Packet
+    {
+        [ProtoMember(1)] public ulong NetId;
+
+        public override void CleanUp()
+        {
+            base.CleanUp();
+            NetId = 0;
+        }
+    }
     #endregion
 }

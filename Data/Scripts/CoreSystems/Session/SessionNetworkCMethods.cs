@@ -814,21 +814,8 @@ namespace CoreSystems
                 if (!frame.LastFragTime.HasValue && info.LastFragTime != 0)
                     info.LastFragTime += deltaa;
             }
-
-            if (frame.DistanceTraveled.HasValue)
-            {
-                var dist = frame.DistanceTraveled.Value + frame.Velocity.Length() * DeltaStepConst * ClientOwlTicks;
-                var deltad = dist - info.DistanceTraveled;
-                info.DistanceTraveled = dist;
-                info.PrevDistanceTraveled += deltad;
-                if (ainfo != null)
-                    ainfo.StartDistanceTraveled += deltad;
-            }
-
             if (frame.Health.HasValue)
                 info.BaseHealthPool = frame.Health.Value;
-            if (frame.TotalAcceleration.HasValue)
-                info.TotalAcceleration = frame.TotalAcceleration.Value;
             if (frame.Frags.HasValue)
                 info.Frags = frame.Frags.Value;
             if (frame.LastFragTime.HasValue)

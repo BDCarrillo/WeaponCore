@@ -1013,8 +1013,32 @@ namespace CoreSystems.Projectiles
                 proposedVel = (useLegacy ? Direction : Vector3D.Normalize(proposedVel)) * speedCap; //Decoupled Direction except for legacy
                 VelocityLengthSqr = proposedVel.LengthSquared();
             }
-            else
+            else if (Info.TotalAcceleration <= totalAccelSq)
+            {
                 Info.TotalAcceleration += (proposedVel - PrevVelocity1).LengthSquared();
+                if (Info.TotalAcceleration > totalAccelSq && aConst.SyncTotalAcceleration && Info.AdvSyncId != 0)
+                {
+                    if (Session.I.AdvSyncClient)
+                        Info.TotalAcceleration = totalAccelSq;
+                    else if (Session.I.AdvSyncServer)
+                    {
+                        var packet = Session.I.DeltaVUsedPacketPool.Get();
+                        packet.PType = PacketType.DeltaVUsedSync;
+                        packet.NetId = Info.AdvSyncId;
+
+                        var clients = Session.I.ULongListPool.Get();
+                        clients.AddList(Info.AdvSyncClients);
+
+                        Session.I.PacketsToClient.Add(new Session.PacketInfo
+                        {
+                            Packet = packet,
+                            Entity = Info.Weapon.Comp.CoreEntity,
+                            HasPooledResource = true,
+                            MustDeliverClients = clients
+                        });
+                    }
+                }
+            }
             PrevVelocity0 = PrevVelocity1;
             PrevVelocity1 = Velocity;
             if (Info.TotalAcceleration > totalAccelSq)

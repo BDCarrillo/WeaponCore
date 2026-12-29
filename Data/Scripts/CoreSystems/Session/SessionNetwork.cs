@@ -282,6 +282,16 @@ namespace CoreSystems
                     case PacketType.ApproachStartStorageSync:
                         HandleApproachStartStorageSync(packetObj);
                         break;
+                    case PacketType.DeltaVUsedSync:
+                        Projectile p;
+                        var usedNetId = ((DeltaVUsedPacket)packetObj.Packet).NetId;
+                        if (ProjectilesByNetId.TryGetValue(usedNetId, out p))
+                            p.Info.TotalAcceleration = double.MaxValue;
+                        else
+                            PendingDeltaVUsed[usedNetId] = Tick + 600;
+                        packetObj.Packet.CleanUp();
+                        packetObj.Report.PacketValid = true;
+                        break;
                     case PacketType.Invalid:
                     {
                         Log.Line($"invalid packet: {packetObj.PacketSize} - {packetObj.Packet.PType}");
@@ -616,9 +626,7 @@ namespace CoreSystems
                             PrevVelocity1 = Vector3.Lerp(newFrame.PrevVelocity1, oldFrame.PrevVelocity1, t),
                             InheritedSpeed = newFrame.InheritedSpeed.HasValue || oldFrame.InheritedSpeed.HasValue ? (float?)MathHelper.Lerp(newFrame.InheritedSpeed ?? 0, oldFrame.InheritedSpeed ?? 0, (float)t) : null,
                             RelativeAge = newFrame.RelativeAge.HasValue && oldFrame.RelativeAge.HasValue ? MathHelper.Lerp(newFrame.RelativeAge.Value, oldFrame.RelativeAge.Value, (float)t) : newFrame.RelativeAge,
-                            DistanceTraveled = newFrame.DistanceTraveled.HasValue && oldFrame.DistanceTraveled.HasValue ? (newFrame.DistanceTraveled.Value + (oldFrame.DistanceTraveled.Value - newFrame.DistanceTraveled.Value) * t) : newFrame.DistanceTraveled,
                             Health = newFrame.Health,
-                            TotalAcceleration = newFrame.TotalAcceleration.HasValue && oldFrame.TotalAcceleration.HasValue ? (newFrame.TotalAcceleration.Value + (oldFrame.TotalAcceleration.Value - newFrame.TotalAcceleration.Value) * t) : newFrame.TotalAcceleration,
                             Frags = newFrame.Frags,
                             LastFragTime = newFrame.LastFragTime,
                             Random = newFrame.Random
@@ -950,6 +958,10 @@ namespace CoreSystems
                         PacketWeaponHeatSyncPool.Push((WeaponHeatSyncPacket)pInfo.Packet);
                         break;
                     }
+                    case PacketType.DeltaVUsedSync:
+                        pInfo.Packet.CleanUp();
+                        DeltaVUsedPacketPool.Return((DeltaVUsedPacket)pInfo.Packet);
+                        break;
                     case PacketType.AdvProjectileStageSync:
                         pInfo.Packet.CleanUp();
                         AdvProjectileStageSyncPacketPool.Return((AdvProjectileStageSyncPacket)pInfo.Packet);

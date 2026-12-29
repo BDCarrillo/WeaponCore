@@ -57,6 +57,8 @@ namespace CoreSystems.Projectiles
                 {
                     info.AdvSyncId = gen.AdvNetId;
                     Session.I.ProjectilesByNetId[info.AdvSyncId] = p;
+                    if (Session.I.PendingDeltaVUsed.Remove(info.AdvSyncId))
+                        info.TotalAcceleration = double.MaxValue;
 
                     info.SpawnDepth = gen.SpawnDepth;
                     info.IsFragment = gen.SpawnDepth > 0;

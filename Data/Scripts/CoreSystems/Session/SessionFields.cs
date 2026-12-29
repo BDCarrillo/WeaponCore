@@ -116,6 +116,7 @@ namespace CoreSystems
         internal readonly MyConcurrentPool<AdvProjectileSpawnPacket> AdvProjectileSpawnPacketPool = new MyConcurrentPool<AdvProjectileSpawnPacket>(32);
         internal readonly MyConcurrentPool<AdvProjectileDeathPacket> AdvProjectileDeathPacketPool = new MyConcurrentPool<AdvProjectileDeathPacket>(32);
         internal readonly MyConcurrentPool<AdvProjectileUpdateTargetPacket> AdvProjectileUpdateTargetPacketPool = new MyConcurrentPool<AdvProjectileUpdateTargetPacket>(32);
+        internal readonly MyConcurrentPool<DeltaVUsedPacket> DeltaVUsedPacketPool = new MyConcurrentPool<DeltaVUsedPacket>(32);
         internal readonly MyConcurrentPool<AdvProjectileStageSyncPacket> AdvProjectileStageSyncPacketPool = new MyConcurrentPool<AdvProjectileStageSyncPacket>(32);
         internal readonly MyConcurrentPool<ApproachStartStorageSyncPacket> ApproachStartStorageSyncPacketPool = new MyConcurrentPool<ApproachStartStorageSyncPacket>(32);
         internal readonly MyConcurrentPool<List<ulong>> ULongListPool = new MyConcurrentPool<List<ulong>>(32);
@@ -186,6 +187,7 @@ namespace CoreSystems
         internal readonly Dictionary<uint, Weapon> WeaponLookUp = new Dictionary<uint, Weapon>();
         internal readonly Dictionary<uint, FragmentLauncher> FragmentLaunchers = new Dictionary<uint, FragmentLauncher>();
         internal readonly List<uint> ExpiredFragmentLaunchers = new List<uint>();
+        internal readonly Dictionary<ulong, uint> PendingDeltaVUsed = new Dictionary<ulong, uint>();
         internal readonly Dictionary<string, MyStringHash> SubTypeIdHashMap = new Dictionary<string, MyStringHash>();
         internal readonly Dictionary<MyDefinitionId, MyStringHash> VanillaIds = new Dictionary<MyDefinitionId, MyStringHash>(MyDefinitionId.Comparer);
         internal readonly Dictionary<MyStringHash, MyDefinitionId> VanillaCoreIds = new Dictionary<MyStringHash, MyDefinitionId>(MyStringHash.Comparer);

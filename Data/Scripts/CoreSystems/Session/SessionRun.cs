@@ -147,6 +147,18 @@ namespace CoreSystems
                     FragmentLaunchers.Remove(ExpiredFragmentLaunchers[i]);
 
                 ExpiredFragmentLaunchers.Clear();
+                var expired = ULongListPool.Get();
+                foreach (var pending in PendingDeltaVUsed)
+                {
+                    if (pending.Value < Tick)
+                        expired.Add(pending.Key);
+                }
+
+                for (int i = 0; i < expired.Count; i++)
+                    PendingDeltaVUsed.Remove(expired[i]);
+
+                expired.Clear();
+                ULongListPool.Return(expired);
             }
 
             if (Tick180) 

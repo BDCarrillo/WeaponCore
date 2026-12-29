@@ -247,8 +247,32 @@ namespace CoreSystems.Projectiles
                                 p.VelocityLengthSqr = newVel.LengthSquared();
                                 if (p.VelocityLengthSqr > maxSpeedSqr)
                                     newVel = p.Direction * curMaxSpeed;
-                                else
+                                else if (info.TotalAcceleration <= aConst.MaxAccelerationSqr)
+                                {
                                     info.TotalAcceleration += (newVel - p.PrevVelocity1).LengthSquared();
+                                    if (info.TotalAcceleration > aConst.MaxAccelerationSqr && aConst.SyncTotalAcceleration && info.AdvSyncId != 0)
+                                    {
+                                        if (Session.I.AdvSyncClient)
+                                            info.TotalAcceleration = aConst.MaxAccelerationSqr;
+                                        else if (Session.I.AdvSyncServer)
+                                        {
+                                            var packet = Session.I.DeltaVUsedPacketPool.Get();
+                                            packet.PType = PacketType.DeltaVUsedSync;
+                                            packet.NetId = info.AdvSyncId;
+
+                                            var clients = Session.I.ULongListPool.Get();
+                                            clients.AddList(info.AdvSyncClients);
+
+                                            Session.I.PacketsToClient.Add(new Session.PacketInfo
+                                            {
+                                                Packet = packet,
+                                                Entity = info.Weapon.Comp.CoreEntity,
+                                                HasPooledResource = true,
+                                                MustDeliverClients = clients
+                                            });
+                                        }
+                                    }
+                                }
 
                                 if (info.TotalAcceleration > aConst.MaxAccelerationSqr)
                                     newVel = p.Velocity;
@@ -308,10 +332,8 @@ namespace CoreSystems.Projectiles
                                 OffsetTarget = p.OffsetTarget == Vector3D.Zero ? null : (Vector3D?)p.OffsetTarget,
                                 AngleVariance = (float)(info.Storage.ApproachInfo?.AngleVariance ?? 0),
                                 InheritedSpeed = aConst.BleedInheritedSpeed && p.InheritedSpeed != 0 ? (float?)p.InheritedSpeed : null,
-                                RelativeAge = aConst.SyncRelativeAge ? (float?)info.RelativeAge : null,
-                                DistanceTraveled = aConst.SyncDistanceTraveled ? (double?)(info.DistanceTraveled + Math.Abs(Vector3D.Dot(p.Direction, p.TravelMagnitude))) : null,
+                                RelativeAge = aConst.SyncProjectileAge ? (float?)info.RelativeAge : null,
                                 Health = aConst.SyncHealth ? (float?)info.BaseHealthPool : null,
-                                TotalAcceleration = aConst.SyncTotalAcceleration ? (float?)info.TotalAcceleration : null,
                                 Frags = aConst.SyncFrags ? (int?)info.Frags : null,
                                 LastFragTime = aConst.SyncFrags ? (float?)info.LastFragTime : null,
                                 Random = aConst.SyncRandomState ? (XorShiftRandomStruct?)info.Random : null,

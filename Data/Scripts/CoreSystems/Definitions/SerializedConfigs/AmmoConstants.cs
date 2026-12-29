@@ -236,9 +236,8 @@ namespace CoreSystems.Support
         public readonly bool SyncOthers;
         public readonly bool SyncRandomState;
         public readonly bool SyncHealth;
-        public readonly bool SyncDistanceTraveled;
         public readonly bool SyncTotalAcceleration;
-        public readonly bool SyncRelativeAge;
+        public readonly bool SyncProjectileAge;
         public readonly bool SyncFrags;
         public readonly bool StageSyncRandom;
         public readonly bool StageSyncAge;
@@ -648,39 +647,52 @@ namespace CoreSystems.Support
             UseAltPositionPatch = FullSync && s.UseAltPositionPatch;
             AltPatchTimeConstant = s.AltPatchTimeConstant > 0 ? s.AltPatchTimeConstant : 6.0;
 
-            SyncApproachChanges = FullSync && s.SyncApproachChanges && HasApproaches;
-            SyncRandomState = FullSync && s.SyncRandomState;
-            SyncHealth = FullSync && s.SyncHealth && PdDeathSync;
-            SyncDistanceTraveled = FullSync && s.SyncDistanceTraveled;
-            SyncTotalAcceleration = FullSync && s.SyncTotalAcceleration && MaxAcceleration < double.MaxValue;
-            SyncRelativeAge = FullSync && s.SyncRelativeAge;
-            SyncFrags = FullSync && s.SyncFrags && HasFragment;
-            SyncOthers = SyncRandomState || SyncHealth || SyncDistanceTraveled || SyncRelativeAge || SyncFrags || SyncTotalAcceleration;
+            bool approachUsesHealth = false, approachUsesRelHealth = false, approachUsesSpawns = false, approachUsesAgeDist = false, navOffset = false, approachUsesFragTiming = false, approachUsesAbsAge = false;
 
-            if (SyncApproachChanges)
+            if (HasApproaches)
             {
-                bool usesHealth = false, usesRelHealth = false, usesSpawns = false, usesAgeDist = false, navOffset = false, usesFragTiming = false, usesAbsAge = false;
                 for (int i = 0; i < Approaches.Length; i++)
                 {
                     var a = Approaches[i];
-                    usesHealth |= a.UsesHealth;
-                    usesRelHealth |= a.UsesRelHealth;
-                    usesSpawns |= a.UsesSpawns;
-                    usesAgeDist |= a.UsesAgeDist;
-                    usesAbsAge |= a.UsesAbsAge;
-                    usesFragTiming |= a.UsesFragTiming;
+                    approachUsesHealth |= a.UsesHealth;
+                    approachUsesRelHealth |= a.UsesRelHealth;
+                    approachUsesSpawns |= a.UsesSpawns;
+                    approachUsesAgeDist |= a.UsesAgeDist;
+                    approachUsesAbsAge |= a.UsesAbsAge;
+                    approachUsesFragTiming |= a.UsesFragTiming;
                     navOffset |= a.OffsetMinRadius > 0 && a.OffsetTime > 0;
                 }
+            }
+            
 
-                ApproachRelHealth = usesRelHealth;
-                ApproachRelSpawns = usesSpawns;
-                ApproachRelAgeDist = usesAgeDist;
-                ApproachBaselineSync = usesRelHealth || usesSpawns || usesAgeDist;
+            SyncApproachChanges = FullSync && s.SyncApproachChanges && HasApproaches;
+            var randomOffsets = navOffset || ((IsSmart || IsDrone) && OffsetTime > 0);
+            var hasUnsyncedFragment = HasFragment && !wDef.Ammos[FragmentId].Sync.Full;
+            if (FragmentPattern)
+            {
+                for (int i = 0; i < AmmoPattern.Length; i++)
+                    hasUnsyncedFragment |= AmmoPattern[i] != null && !AmmoPattern[i].Sync.Full;
+            }
 
-                StageSyncHealth = usesHealth;
-                StageSyncFrags = TimedFragments || usesSpawns || usesFragTiming;
-                StageSyncRandom = HasFragment || navOffset;
-                StageSyncAge = StageSyncRandom || StageSyncFrags || usesAbsAge;
+            var chancedFieldPulse = Ewar && EwarField && PulseChance > 0 && PulseChance < 100;
+            SyncRandomState = FullSync && PositionSyncInterval > 0 && (randomOffsets || navOffset || hasUnsyncedFragment || chancedFieldPulse);
+            SyncHealth = PdDeathSync && PositionSyncInterval > 0 && approachUsesHealth;
+            SyncTotalAcceleration = FullSync && PositionSyncInterval > 0 && MaxAcceleration < double.MaxValue;
+            SyncProjectileAge = FullSync && PositionSyncInterval > 0 && (approachUsesAbsAge || TimedFragments || randomOffsets);
+            SyncFrags = FullSync && PositionSyncInterval > 0 && TimedFragments;
+            SyncOthers = SyncRandomState || SyncHealth || SyncProjectileAge || SyncFrags;
+
+            if (SyncApproachChanges)
+            {
+                ApproachRelHealth = approachUsesRelHealth;
+                ApproachRelSpawns = approachUsesSpawns;
+                ApproachRelAgeDist = approachUsesAgeDist;
+                ApproachBaselineSync = approachUsesRelHealth || approachUsesSpawns || approachUsesAgeDist;
+
+                StageSyncHealth = approachUsesHealth;
+                StageSyncFrags = TimedFragments || approachUsesSpawns || approachUsesFragTiming;
+                StageSyncRandom = randomOffsets || navOffset || hasUnsyncedFragment || chancedFieldPulse;
+                StageSyncAge = StageSyncRandom || StageSyncFrags || approachUsesAbsAge;
             }
 
             ProjectilesFirst = system.ProjectilesFirst;
@@ -2422,6 +2434,8 @@ namespace CoreSystems.Support
                         break;
                     case TrajectoryDef.ApproachDef.Conditions.RelativeLifetime:
                     case TrajectoryDef.ApproachDef.Conditions.RelativeDeadtime:
+                        usesAgeDist = true;
+                        break;
                     case TrajectoryDef.ApproachDef.Conditions.MinTravelRequired:
                     case TrajectoryDef.ApproachDef.Conditions.MaxTravelRequired:
                         usesAgeDist = true;
