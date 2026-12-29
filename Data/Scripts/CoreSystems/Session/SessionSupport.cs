@@ -473,8 +473,6 @@ namespace CoreSystems
 
         private void CheckAdminRights()
         {
-            const string spider = "Space_spider";
-            const string wolf = "SpaceWolf";
             foreach (var item in Players) {
 
                 var playerId = item.Key;
@@ -1183,7 +1181,8 @@ namespace CoreSystems
                 if (!string.IsNullOrEmpty(modPath))
                     ModInfo.TryAdd(mod.GetPath(), mod);
 
-                if (mod.PublishedFileId == 1365616918 || mod.PublishedFileId == 2372872458 || mod.PublishedFileId == 3154379105 || mod.PublishedFileId == 3587786590 || mod.PublishedFileId == 3809704128 || mod.PublishedFileId == 3836215321)
+                if (mod.PublishedFileId == 1365616918 || mod.PublishedFileId == 2372872458 || mod.PublishedFileId == 3154379105 
+                    || mod.PublishedFileId == 3587786590 || mod.PublishedFileId == 3809704128 || mod.PublishedFileId == 3836215321 || mod.PublishedFileId == 3836555631)
                     ShieldMod = true;
                 else if (mod.PublishedFileId == 0 && MyAPIGateway.Utilities.FileExistsInModLocation(shieldApiPath, mod))
                     ShieldMod = true;

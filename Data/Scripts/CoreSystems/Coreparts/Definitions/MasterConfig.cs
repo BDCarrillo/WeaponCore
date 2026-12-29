@@ -14,6 +14,7 @@ namespace Scripts
                             SmallRocketLauncherReload,
                             SmallMissileTurret,
                             LargeInteriorTurret,
+                            MESNPCLargeInteriorTurret,
                             SmallBlockAutocannon,
                             AutoCannonTurret,
                             LargeBlockAssaultCannonTurret,
