@@ -27,6 +27,50 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution
                 threats[j + 1] = key;
             }
         }
+
+        /// <summary>
+        ///     Sorts by the number of projectiles already chasing the threat, and then by distance.
+        /// </summary>
+        public static void InsertionSortBySeekers<T>(FireDistributionSystem.ThreatStorage<T> storage) where T : FireDistributionSystem.Threat
+        {
+            // P.S. These values are probably not coherent in time, might be better to load up some arrays and call a framework sort
+            var threats = storage.Threats;
+            var count = threats.Count;
+
+            for (var i = 1; i < count; i++)
+            {
+                var key = threats[i];
+                var keySeekers = key.Ref.Seekers.Count;
+
+                // The torps will enter range with 0 seekers, we use a secondary heuristic here:
+                var keyDist = key.DistanceToGridCenter;
+                var j = i - 1;
+
+                while (j >= 0)
+                {
+                    var compSeekers = threats[j].Ref.Seekers.Count;
+
+                    // Sort primarily by lowest seekers so we spread the fire to everything:
+                    if (compSeekers > keySeekers)
+                    {
+                        threats[j + 1] = threats[j];
+                        j--;
+                    }
+                    // If seekers are tied, sort by closest distance:
+                    else if (compSeekers == keySeekers && threats[j].DistanceToGridCenter > keyDist)
+                    {
+                        threats[j + 1] = threats[j];
+                        j--;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                threats[j + 1] = key;
+            }
+        }
         
         public static void LoadWeaponTargets<T>(
             List<FireDistributionSystem.LogicalWeapon> weapons,

@@ -17,6 +17,7 @@ using VRage.Game.Entity;
 using VRage.Game;
 using VRage.Game.ModAPI;
 using WeaponCore.Data.Scripts.CoreSystems.Support;
+using WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution;
 
 namespace CoreSystems
 {
@@ -24,6 +25,11 @@ namespace CoreSystems
     {
         private void AiLoop()
         { //Fully Inlined due to keen's mod profiler
+
+            if (IsServer && Tick10)
+            {
+                PlanFireDistribution();
+            }
 
             foreach (var pair in EntityAIs)
             {
@@ -59,6 +65,17 @@ namespace CoreSystems
                 ai.EnemiesNear = ai.EnemyProjectiles || ai.EnemyEntities;
 
                 ai.CheckProjectiles = Tick - ai.NewProjectileTick <= 1;
+
+                // The assignments are already computed, this only releases the weapons that have a different target.
+                // Has to run before the weapon update section, so that released weapons look for their new target in the same tick.
+                if (IsServer && Tick10 && ai.EnemyProjectiles && ai.AcquireTargets && ai.HasFireDistributionManager())
+                {
+                    FireDistributionManager fireDistributionManager;
+                    if (ai.GetFireDistributionManager(out fireDistributionManager))
+                    {
+                        fireDistributionManager.ActiveLoop();
+                    }
+                }
 
                 if (ai.AiType == Ai.AiTypes.Grid && (ai.UpdatePowerSources || !ai.HadPower && ai.GridEntity.IsPowerSwitchOn || ai.HasPower && !ai.GridEntity.IsPowerSwitchOn || Tick10))
                     ai.UpdateGridPower();
@@ -994,6 +1011,98 @@ namespace CoreSystems
                 UpdateDbsInQueue();
         }
 
+        /// <summary>
+        ///     Computes the fire distribution of all grids that are under attack.
+        /// </summary>
+        private void PlanFireDistribution()
+        {
+            foreach (var pair in EntityAIs)
+            {
+                var ai = pair.Value;
+
+                if (ai.MarkedForClose || !ai.AiInit || ai.TopEntity == null || ai.Construct.RootAi == null || ai.TopEntity.MarkedForClose || ((uint)ai.TopEntity.Flags & 4) > 0)
+                {
+                    continue;
+                }
+
+                if (!ai.AcquireTargets || !ai.HasFireDistributionManager())
+                {
+                    continue;
+                }
+
+                // Runs before the update section of this grid, so dead projectiles are still in the list:
+                if (ai.DeadProjectiles.Count > 0)
+                {
+                    foreach (var dead in ai.DeadProjectiles)
+                    {
+                        ai.LiveProjectile.Remove(dead);
+                    }
+
+                    ai.DeadProjectiles.Clear();
+                    ai.LiveProjectileTick = Tick;
+                }
+
+                QueueFireDistribution(ai);
+            }
+
+            RunPendingFireDistribution();
+        }
+
+        /// <summary>
+        ///     Computes the fire distribution of all grids that have weapons looking for a projectile.
+        /// </summary>
+        private void PlanAcquireFireDistribution()
+        {
+            for (var i = 0; i < AcquireTargets.Count; i++)
+            {
+                var w = AcquireTargets[i];
+                var ai = w.Comp.MasterAi;
+
+                if (w.ProjectilesNear && ai != null && w.System.AllowFireDistribution && w.Comp.MasterOverrides != null && w.Comp.MasterOverrides.EnableFireDistribution)
+                {
+                    QueueFireDistribution(ai);
+                }
+            }
+
+            RunPendingFireDistribution();
+        }
+
+        private void QueueFireDistribution(Ai ai)
+        {
+            FireDistributionManager manager;
+            if (ai.LiveProjectile.Count == 0 || !ai.GetFireDistributionManager(out manager) || manager.PlanTick == Tick)
+            {
+                return;
+            }
+
+            manager.PlanTick = Tick;
+            PendingFireDistributionManagers.Add(manager);
+        }
+
+        private void RunPendingFireDistribution()
+        {
+            var count = PendingFireDistributionManagers.Count;
+
+            try
+            {
+                if (count == 1)
+                {
+                    PendingFireDistributionManagers[0].PlanAssignments();
+                }
+                else if (count > 1)
+                {
+                    MyAPIGateway.Parallel.For(0, count, i =>
+                    {
+                        PendingFireDistributionManagers[i].PlanAssignments();
+                    }, 1);
+                }
+            }
+            finally
+            {
+                PendingFireDistributionManagers.Clear();
+            }
+        }
+
         private void AimAi()
         {
             var aiCount = AimingAi.Count;
@@ -1021,6 +1130,8 @@ namespace CoreSystems
 
         private void CheckAcquire()
         {
+            PlanAcquireFireDistribution();
+
             for (int i = AcquireTargets.Count - 1; i >= 0; i--)
             {
                 var w = AcquireTargets[i];

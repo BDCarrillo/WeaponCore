@@ -67,7 +67,7 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution.Implement
             var threats = _distanceSortedStorage.Threats;
             var threatCount = threats.Count;
             
-            FireDistributionSupport.InsertionSortByDistance(_distanceSortedStorage);
+            FireDistributionSupport.InsertionSortBySeekers(_distanceSortedStorage);
 
             // Copy new indices and support after sorting:
             _distanceSortedStorage.CopyIndices();
@@ -97,7 +97,7 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution.Implement
         }
 
         /// <summary>
-        ///     Assigns one PDC per torpedo by distance.
+        ///     Assigns one PDC per torpedo by bullets in flight, and then by distance.
         ///     Doesn't take into account turn costs.
         /// </summary>
         protected override void ComputeAssignments()
