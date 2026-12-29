@@ -141,7 +141,7 @@ namespace CoreSystems.Support
         internal bool StaticEntityInRange;
         internal bool FriendlyShieldNear;
         internal bool ShieldNear;
-        internal bool ShieldFortified;
+        internal float RecoilMultiplier = 1f;
         internal bool HasPower;
         internal bool HadPower;
         internal bool CheckProjectiles;

@@ -72,7 +72,6 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
         private Color _reticleColor = Color.White;
         private readonly HudInfo _alertHudInfo = new HudInfo(MyStringId.GetOrCompute("WC_HUD_DroneAlert"), new Vector2(0.55f, 0.66f), 0.33f);
 
-        internal readonly int[] ExpChargeReductions = { 1, 2, 3, 5, 8, 10, 12, 14, 16, 18, 20 };
         internal readonly string[] TargetControllerNames = { "N:", "P:", "D: ", "T:", "O:" };
 
         private readonly Dictionary<string, HudInfo> _primaryMinimalHuds = new Dictionary<string, HudInfo>

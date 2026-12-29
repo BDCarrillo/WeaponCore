@@ -86,7 +86,6 @@ namespace CoreSystems.Projectiles
             if (Session.I.WaterApiLoaded && info.MyPlanet != null)
                 Session.I.WaterMap.TryGetValue(info.MyPlanet.EntityId, out water);
             MyEntity closestFutureEnt = null;
-            IMyTerminalBlock iShield = null;
 
             if (Session.I.NEShieldApiLoaded && Session.I.NESApi.IsReady && !ignoreGrids && !goCritical && (!info.EwarActive || aConst.EwarType == Dot || aConst.EwarType == Emp))
             {
@@ -240,7 +239,8 @@ namespace CoreSystems.Projectiles
                                     if (weakendShield || shieldInfo.Value.Item2.Item2)
                                     {
                                         var faceInfo = Session.I.SApi.TAPI_GetFaceInfoAndPenChance(shieldInfo.Value.Item1, hitPos);
-                                        var modifiedBypassMod = ((1 - aConst.ShieldDamageBypassMod) + faceInfo.Item5);
+                                        // ComputeShieldBypass already converted the bypass fraction to the share absorbed by the shield.
+                                        var modifiedBypassMod = aConst.ShieldDamageBypassMod + faceInfo.Item5;
                                         var validBypassRange = modifiedBypassMod >= 0 && modifiedBypassMod <= 1 || faceInfo.Item1;
                                         var notSupressed = validBypassRange && modifiedBypassMod < 1 && faceInfo.Item5 < 1;
                                         var bypassAmmo = shieldByPass && notSupressed;
@@ -289,8 +289,7 @@ namespace CoreSystems.Projectiles
                                     continue;
                             }
                         }
-                        else
-                            iShield = shieldInfo.Value.Item1;
+                        //else iShield = shieldInfo.Value.Item1;
                     }
                 }
 
@@ -585,10 +584,6 @@ namespace CoreSystems.Projectiles
 
                     if (!offensiveEwar && !fieldActive)
                     {
-
-                        if (iShield != null && grid != null && grid.IsSameConstructAs(iShield.CubeGrid))
-                            hitEntity.DamageMulti = 16;
-
                         hitEntity.EventType = Grid;
                     }
                     else if (!fieldActive)
@@ -1303,8 +1298,10 @@ namespace CoreSystems.Projectiles
                                 break;
                             case Emp:
                             case Dot:
-                                if (fieldType == Emp && cube is IMyUpgradeModule && Session.I.CoreShieldBlockTypes.Contains(cube.BlockDefinition))
-                                    continue;
+                                if (Session.I.ShieldApiLoaded && fieldType == Emp && cube is IMyUpgradeModule)
+                                {
+                                    if (Session.I.SApi.IsShieldBlock(cube as IMyUpgradeModule)) continue;
+                                }
                                 break;
                             default: continue;
                         }

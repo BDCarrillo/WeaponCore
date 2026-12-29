@@ -592,7 +592,7 @@ namespace CoreSystems.Support
             AiInit = false;
             TouchingWater = false;
             BlockMonitoring = false;
-            ShieldFortified = false;
+            RecoilMultiplier = 1f;
             EnemiesNear = false;
             EnemyEntities = false;
             EnemyProjectiles = false;

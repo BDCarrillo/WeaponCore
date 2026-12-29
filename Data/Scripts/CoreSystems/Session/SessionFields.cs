@@ -224,7 +224,8 @@ namespace CoreSystems
         internal readonly HashSet<string> VanillaSubpartNames = new HashSet<string>();
         internal readonly HashSet<MyDefinitionBase> AllArmorBaseDefinitions = new HashSet<MyDefinitionBase>();
         internal readonly HashSet<MyDefinitionBase> HeavyArmorBaseDefinitions = new HashSet<MyDefinitionBase>();
-        internal readonly HashSet<MyDefinitionBase> CoreShieldBlockTypes = new HashSet<MyDefinitionBase>();
+
+        //internal readonly HashSet<MyDefinitionBase> CoreShieldBlockTypes = new HashSet<MyDefinitionBase>();
         internal readonly HashSet<MyStringHash> CustomArmorSubtypes = new HashSet<MyStringHash>();
         internal readonly HashSet<MyStringHash> CustomHeavyArmorSubtypes = new HashSet<MyStringHash>();
 

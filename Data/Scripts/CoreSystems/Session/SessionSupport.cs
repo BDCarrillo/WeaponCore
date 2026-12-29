@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using CoreSystems.Platform;
 using CoreSystems.Settings;
@@ -139,7 +140,7 @@ namespace CoreSystems
                         }
                         else if (name.StartsWith("DSControl") || name.StartsWith("NPCControl") || name.StartsWith("Emitter") || name.StartsWith("NPCEmitter"))
                         {
-                            CoreShieldBlockTypes.Add(t);
+                            //CoreShieldBlockTypes.Add(t);
                         }
                     }
                 }
@@ -1175,15 +1176,16 @@ namespace CoreSystems
                 DebugMod = true;
             }
 
+            var shieldApiPath = Path.Combine("Data", "Scripts", "DefenseShields", "API", "ApiServer.cs");
             foreach (var mod in Session.Mods)
             {
                 var modPath = mod.GetPath();
                 if (!string.IsNullOrEmpty(modPath))
                     ModInfo.TryAdd(mod.GetPath(), mod);
 
-                if (mod.PublishedFileId == 1365616918 || mod.PublishedFileId == 2372872458 || mod.PublishedFileId == 3154379105 || mod.PublishedFileId == 3587786590 || mod.PublishedFileId == 3809704128)
+                if (mod.PublishedFileId == 1365616918 || mod.PublishedFileId == 2372872458 || mod.PublishedFileId == 3154379105 || mod.PublishedFileId == 3587786590 || mod.PublishedFileId == 3809704128 || mod.PublishedFileId == 3836215321)
                     ShieldMod = true;
-                else if (mod.GetPath().Contains("AppData\\Roaming\\SpaceEngineers\\Mods\\DefenseShields"))
+                else if (mod.PublishedFileId == 0 && MyAPIGateway.Utilities.FileExistsInModLocation(shieldApiPath, mod))
                     ShieldMod = true;
                 else if (mod.PublishedFileId == 2189703321 || mod.PublishedFileId == 2496225055 || mod.PublishedFileId == 2726343161 || mod.PublishedFileId == 2734980390)
                     DebugVersion = true;
