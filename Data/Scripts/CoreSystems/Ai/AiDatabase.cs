@@ -191,7 +191,7 @@ namespace CoreSystems.Support
         {
             NearByFriendlyShields.Clear();
             NearByFriendlyShieldsCache.Clear();
-            ShieldFortified = false;
+            RecoilMultiplier = Session.I.IsServer ? Session.I.GetResistanceMultiplier(GridEntity, DSCoreResistanceIds.WeaponRecoil) : 1f;
             for (int i = 0; i < NearByShieldsTmp.Count; i++) {
 
                 var shield = NearByShieldsTmp[i];
@@ -202,7 +202,6 @@ namespace CoreSystems.Support
                     if (shield.Id == TopEntity.EntityId || AiType == AiTypes.Grid && GridEntity.IsSameConstructAs(shieldGrid))  {
                         ShieldBlock = shield.ShieldBlock as IMyTerminalBlock;
                         MyShield = shield.ShieldEnt;
-                        ShieldFortified = Session.I.SApi.IsFortified(ShieldBlock);
                     }
                     else {
                         TargetInfo info;

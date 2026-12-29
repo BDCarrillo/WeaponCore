@@ -7,12 +7,12 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
     public class TargetStatus
     {
         public float ShieldHealth;
-        public int ShieldHeat;
+        public string ShieldHeatText;
+        public string ShieldModulationText;
         public Vector3I ShieldFaces;
         public int ThreatLvl;
         public float Speed;
         public int Engagement;
-        public float ShieldMod;
         public float SizeExtended;
         public double RealDistance;
         public string Aware;

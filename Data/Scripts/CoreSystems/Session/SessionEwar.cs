@@ -21,6 +21,8 @@ namespace CoreSystems
 {
     public partial class Session
     {
+
+
         internal readonly Dictionary<MyCubeGrid, Dictionary<EwarType, GridEffect>> _gridEffects = new Dictionary<MyCubeGrid, Dictionary<EwarType, GridEffect>>(128);
         internal readonly MyConcurrentPool<Dictionary<EwarType, GridEffect>> GridEffectsPool = new MyConcurrentPool<Dictionary<EwarType, GridEffect>>(128, effect => effect.Clear());
         internal readonly MyConcurrentPool<GridEffect> GridEffectPool = new MyConcurrentPool<GridEffect>(128, effect => effect.Clean());
@@ -30,6 +32,48 @@ namespace CoreSystems
         internal readonly ConcurrentDictionary<long, BlockState> ActiveEwarCubes = new ConcurrentDictionary<long, BlockState>();
         private readonly Queue<long> _effectPurge = new Queue<long>();
         internal bool ClientEwarStale;
+
+        private float GetEwarMultiplier(MyCubeGrid grid, EwarType type)
+        {
+            if (!ShieldApiLoaded || grid == null) return 1f;
+            var resistances = SApi.GetGridResistances(grid);
+            if (resistances.Count == 0) return 1f;
+            string id;
+            switch (type)
+            {
+                case JumpNull:
+                case EnergySink:
+                case Anchor:
+                case Emp:
+                case Offense:
+                case Nav:
+                    id = DSCoreResistanceIds.EwarStringIds[type];
+                    break;
+                case Dot: 
+                case Push:
+                case Pull:
+                case Tractor: 
+                    return ResistanceValue(resistances, DSCoreResistanceIds.EwarStringIds[type]);
+
+                default: return 1f;
+            }
+
+            // Only the six block-disabling effects share AllEmp.
+            var multiplier = ResistanceValue(resistances, DSCoreResistanceIds.EwarAllEmp) * ResistanceValue(resistances, id);
+            return float.IsInfinity(multiplier) ? 1f : multiplier;
+        }
+
+        internal float GetResistanceMultiplier(IMyCubeGrid grid, string id)
+        {
+            if (!ShieldApiLoaded || grid == null) return 1f;
+            return ResistanceValue(SApi.GetGridResistances(grid), id);
+        }
+
+        private static float ResistanceValue(IReadOnlyDictionary<string, float> resistances, string id)
+        {
+            float value;
+            return resistances.TryGetValue(id, out value) && value >= 0f && !float.IsInfinity(value) ? value : 1f;
+        }
 
         private void ForceFields(HitEntity hitEnt, ProInfo info)
         {
@@ -42,12 +86,6 @@ namespace CoreSystems
 
             if (IsServer)
             {
-                var massMulti = 1f;
-
-                Ai.TargetInfo tInfo;
-                if (info.Ai.Targets.TryGetValue(hitEnt.Entity, out tInfo) && tInfo.TargetAi?.ShieldBlock != null && SApi.IsFortified(tInfo.TargetAi.ShieldBlock))
-                    massMulti = 5f;
-
                 var forceDef = info.AmmoDef.Ewar.Force;
 
                 Vector3D forceFrom = Vector3D.Zero;
@@ -92,7 +130,9 @@ namespace CoreSystems
                 }
                 var massMod = !forceDef.DisableRelativeMass ? hitEnt.Entity.Physics.Mass : 1;
                 
-                hitEnt.Entity.Physics.AddForce(MyPhysicsForceType.APPLY_WORLD_IMPULSE_AND_WORLD_ANGULAR_IMPULSE, (Vector3)(normHitDir * (((force * massMod)) / massMulti)), forcePosition, Vector3.Zero);
+                var multiplier = GetEwarMultiplier(hitEnt.Entity as MyCubeGrid, aConst.EwarType);
+                if (multiplier > 0f)
+                    hitEnt.Entity.Physics.AddForce(MyPhysicsForceType.APPLY_WORLD_IMPULSE_AND_WORLD_ANGULAR_IMPULSE, (Vector3)(normHitDir * (force * massMod * multiplier)), forcePosition, Vector3.Zero);
                 if (forceDef.ShooterFeelsForce && info.Ai?.GridEntity != null)
                 {
 
@@ -130,12 +170,14 @@ namespace CoreSystems
 
             var grid = hitEnt.Entity as MyCubeGrid;
             if (grid?.Physics == null || grid.MarkedForClose) return;
+            var multiplier = GetEwarMultiplier(grid, info.AmmoDef.Const.EwarType);
+            if (multiplier == 0f) return;
             var attackerId = info.Weapon.Comp.CoreEntity.EntityId;
             GetAndSortBlocksInSphere(info.AmmoDef, hitEnt.Info.Weapon.System, grid, hitEnt.PruneSphere, !hitEnt.DamageOverTime, hitEnt.Blocks);
 
             var depletable = info.AmmoDef.Ewar.Depletable;
             var healthPool = depletable && info.BaseHealthPool > 0 ? info.BaseHealthPool : double.MaxValue;
-            ComputeEffects(grid, info.AmmoDef, info.AmmoDef.Const.EwarStrength, ref healthPool, attackerId, info.Weapon.System.WeaponIdHash, hitEnt.Blocks);
+            ComputeEffects(grid, info.AmmoDef, info.AmmoDef.Const.EwarStrength * multiplier, ref healthPool, attackerId, info.Weapon.System.WeaponIdHash, hitEnt.Blocks);
             
             if (depletable)
                 info.BaseHealthPool = healthPool <= info.BaseHealthPool ? info.BaseHealthPool - (float)healthPool : 0f;
@@ -152,42 +194,34 @@ namespace CoreSystems
             var grid = hitEnt.Entity as MyCubeGrid;
             if (grid == null || grid.MarkedForClose) return;
 
-            if (IsServer)
+            var type = info.AmmoDef.Const.EwarType;
+            var multiplier = IsServer ? GetEwarMultiplier(grid, type) : 0f;
+            if (multiplier > 0f)
             {
-
                 Dictionary<EwarType, GridEffect> effects;
-                var attackerId = info.Weapon.Comp.CoreEntity.EntityId;
-                if (_gridEffects.TryGetValue(grid, out effects))
+                if (!_gridEffects.TryGetValue(grid, out effects))
                 {
-                    GridEffect gridEffect;
-                    if (effects.TryGetValue(info.AmmoDef.Ewar.Type, out gridEffect))
-                    {
-                        gridEffect.Damage += (float)info.AmmoDef.Const.EwarStrength;
-                        gridEffect.Ai = info.Ai;
-                        gridEffect.AttackerId = attackerId;
-                        gridEffect.Hits++;
-                        var hitPos = hitEnt.HitPos ?? info.ProHit.LastHit;
-                        gridEffect.HitPos = (gridEffect.HitPos + hitPos) / 2;
-
-                    }
-                }
-                else
-                {
-
                     effects = GridEffectsPool.Get();
-                    var gridEffect = GridEffectPool.Get();
-                    gridEffect.System = info.Weapon.System;
-                    gridEffect.Damage = (float)info.AmmoDef.Const.EwarStrength;
-                    gridEffect.Ai = info.Ai;
-                    gridEffect.AmmoDef = info.AmmoDef;
-                    gridEffect.AttackerId = attackerId;
-                    gridEffect.Hits++;
-                    var hitPos = hitEnt.HitPos ?? info.ProHit.LastHit;
-
-                    gridEffect.HitPos = hitPos;
-                    effects.Add(info.AmmoDef.Ewar.Type, gridEffect);
                     _gridEffects.Add(grid, effects);
                 }
+
+                GridEffect gridEffect;
+                var hitPos = hitEnt.HitPos ?? info.ProHit.LastHit;
+                if (!effects.TryGetValue(type, out gridEffect))
+                {
+                    gridEffect = GridEffectPool.Get();
+                    gridEffect.System = info.Weapon.System;
+                    gridEffect.AmmoDef = info.AmmoDef;
+                    gridEffect.HitPos = hitPos;
+                    effects.Add(type, gridEffect);
+                }
+                else
+                    gridEffect.HitPos = (gridEffect.HitPos + hitPos) / 2;
+
+                gridEffect.Damage += (float)(info.AmmoDef.Const.EwarStrength * multiplier);
+                gridEffect.Ai = info.Ai;
+                gridEffect.AttackerId = info.Weapon.Comp.CoreEntity.EntityId;
+                gridEffect.Hits++;
             }
 
             info.BaseHealthPool = 0;

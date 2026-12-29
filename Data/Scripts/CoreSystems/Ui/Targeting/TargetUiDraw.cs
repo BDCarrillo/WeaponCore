@@ -718,9 +718,7 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
                     textOffset.Y += yStart - (yStep * 3);
                     break;
                 case 7:
-                    var type = targetState.ShieldMod > 0 ? "ENERGY" : targetState.ShieldMod < 0 ? "KINETIC" : "NEUTRAL";
-                    var value = !MyUtils.IsZero(targetState.ShieldMod) ? Math.Round(Math.Abs(targetState.ShieldMod), 2) : 1;
-                    textStr = $"{type}: {value}x";
+                    textStr = targetState.ShieldModulationText;
                     textOffset.X += xEven * aspectScale;
                     textOffset.Y += yStart - (yStep * 3);
                     break;
@@ -730,8 +728,7 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
                     textOffset.Y += yStart - (yStep * 4);
                     break;
                 case 9:
-                    var reduction = ExpChargeReductions[targetState.ShieldHeat];
-                    textStr = $"CHARGE RATE: {Math.Round(1f / reduction, 1)}x";
+                    textStr = targetState.ShieldHeatText;
                     textOffset.X += xEven * aspectScale;
                     textOffset.Y += yStart - (yStep * 4);
                     break;
@@ -964,24 +961,23 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Ui.Targeting
             if (shieldInfo.Item1)
             {
                 var modInfo = s.SApi.GetModulationInfo(target);
-                var modValue = MyUtils.IsEqual(modInfo.Item3, modInfo.Item4) ? 0 : modInfo.Item3 > modInfo.Item4 ? modInfo.Item3 : -modInfo.Item4;
                 var faceInfo = s.SApi.GetFacesFast(target);
                 state.ShieldFaces = faceInfo.Item1 ? faceInfo.Item2 : Vector3I.Zero;
-                state.ShieldHeat = shieldInfo.Item6 / 10;
-                state.ShieldMod = modValue;
+                state.ShieldHeatText = $"HEAT LEVEL: {shieldInfo.Item6}%";
+                state.ShieldModulationText = $"E:{modInfo.Item3:0.00}x K:{modInfo.Item4:0.00}x";
                 state.ShieldHealth = (float)Math.Round(shieldInfo.Item5);
             }
             else if (neShieldInfo.Item1)
             {
                 state.ShieldFaces = Vector3I.Zero;
-                state.ShieldHeat = (int)Math.Min(10f, neShieldInfo.Item3 / 10f);
-                state.ShieldMod = 0;
+                state.ShieldHeatText = $"HEAT LEVEL: {neShieldInfo.Item3:0}%";
+                state.ShieldModulationText = "E:1.00x K:1.00x";
                 state.ShieldHealth = (float)Math.Round(neShieldInfo.Item2);
             }
             else
             {
-                state.ShieldHeat = 0;
-                state.ShieldMod = 0;
+                state.ShieldHeatText = string.Empty;
+                state.ShieldModulationText = string.Empty;
                 state.ShieldHealth = -1;
                 state.ShieldFaces = Vector3I.Zero;
             }

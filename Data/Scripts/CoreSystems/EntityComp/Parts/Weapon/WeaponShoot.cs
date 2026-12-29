@@ -178,8 +178,11 @@ namespace CoreSystems.Platform
                     }
                     #endregion
 
-                    if (aConst.HasBackKickForce && !Comp.Ai.IsStatic && !Comp.Ai.ShieldFortified && s.IsServer)
-                        Comp.TopEntity.Physics?.AddForce(MyPhysicsForceType.APPLY_WORLD_IMPULSE_AND_WORLD_ANGULAR_IMPULSE, (Vector3)(-muzzle.Direction * ActiveAmmoDef.AmmoDef.Const.BackKickForce), muzzle.Position, Vector3.Zero);
+                    if (aConst.HasBackKickForce && !Comp.Ai.IsStatic && s.IsServer && Comp.Ai.RecoilMultiplier > 0f)
+                    {
+                        var recoil = aConst.BackKickForce * Comp.Ai.RecoilMultiplier;
+                        Comp.TopEntity.Physics?.AddForce(MyPhysicsForceType.APPLY_WORLD_IMPULSE_AND_WORLD_ANGULAR_IMPULSE, (Vector3)(-muzzle.Direction * recoil), muzzle.Position, Vector3.Zero);
+                    }
 
                     if (PlayTurretAv) {
                         if (System.BarrelEffect1 && muzzle.LastAv1Tick == 0 && !muzzle.Av1Looping) {

@@ -356,11 +356,16 @@ namespace CoreSystems
                 else
                     info.BaseDamagePool = (objHp * -1);
 
-                if (info.AmmoDef.Const.Mass <= 0)
-                    return;
-
-                if (Session.IsServer && info.AmmoDef.Const.Mass > 0 && !shield.CubeGrid.IsStatic && !SApi.IsFortified(shield))
-                    ApplyProjectileForce((MyEntity)shield.CubeGrid, hitEnt.HitPos.Value, (Vector3)hitEnt.Intersection.Direction, !info.AmmoDef.Const.IsBeamWeapon ? info.VelocityMagnitude * info.AmmoDef.Const.Mass : info.AmmoDef.Const.Mass);
+                var ammo = info.AmmoDef.Const;
+                if (Session.IsServer && ammo.Mass > 0 && !shield.CubeGrid.IsStatic)
+                {
+                    var multiplier = GetResistanceMultiplier(shield.CubeGrid, DSCoreResistanceIds.ImpactShieldImpulse);
+                    if (multiplier > 0f)
+                    {
+                        var impulse = ammo.IsBeamWeapon ? ammo.Mass : info.VelocityMagnitude * ammo.Mass;
+                        ApplyProjectileForce((MyEntity)shield.CubeGrid, hitEnt.HitPos.Value, (Vector3)hitEnt.Intersection.Direction, impulse * multiplier);
+                    }
+                }
             }
             else if (!_shieldNull)
             {
@@ -614,6 +619,15 @@ namespace CoreSystems
             var useBaseCutoff = cutoff > 0;
 
 
+            // The distance-sorted block list may cross multiple constructs.
+            var firingCube = t.Weapon.Comp.CoreEntity as MyCubeBlock;
+            var eligible = ShieldApiLoaded && !t.AmmoDef.IgnoreGrids &&
+                (firingCube == null || !aConst.IsCriticalReaction) &&
+                (!t.EwarActive || aConst.EwarType == WeaponDefinition.AmmoDef.EwarDef.EwarType.Dot ||
+                 aConst.EwarType == WeaponDefinition.AmmoDef.EwarDef.EwarType.Emp);
+            MyCubeGrid lastAmmoGrid = null;
+            double gridAmmoMultiplier = 1;
+
             var appliedImpulse = false;
             for (int i = 0; i < blockCount; i++)
             {
@@ -633,6 +647,15 @@ namespace CoreSystems
                 var grid = rootBlock.CubeGrid as MyCubeGrid;
                 if (grid.MarkedForClose || grid.IsPreview || !grid.DestructibleBlocks || grid.Immune || grid.GridGeneralDamageModifier <= 0)
                     continue;
+
+                if (eligible && grid != lastAmmoGrid)
+                {
+                    lastAmmoGrid = grid;
+                    gridAmmoMultiplier = SApi.GetGridAmmoDamageMultiplier(grid);
+                    if (gridAmmoMultiplier != 1d && firingCube != null && !aConst.SelfDamage &&
+                        firingCube.CubeGrid.IsSameConstructAs(grid))
+                        gridAmmoMultiplier = 1d;
+                }
 
                 float gridDamageModifier = grid.GridGeneralDamageModifier;
                 var gridBlockCount = grid.CubeBlocks.Count;
@@ -821,8 +844,8 @@ namespace CoreSystems
                         var haveAcv = ArmorCoreActive && ArmorCoreBlockMap.TryGetValue(block.BlockDefinition.Id.SubtypeId, out acv);
                         var blockDmgModifier = cubeBlockDef.GeneralDamageMultiplier;
                         double damageScale = hits;
-                        double directDamageScale = Settings.Enforcement.DirectDamageModifer * hitEnt.DamageMulti;
-                        double areaDamageScale = Settings.Enforcement.AreaDamageModifer * hitEnt.DamageMulti;
+                        double directDamageScale = Settings.Enforcement.DirectDamageModifer * gridAmmoMultiplier;
+                        double areaDamageScale = Settings.Enforcement.AreaDamageModifer * gridAmmoMultiplier;
                         double detDamageScale = areaDamageScale;
                         double cutoffDamageScale = 1f;
 

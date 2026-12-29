@@ -445,7 +445,6 @@ namespace CoreSystems.Support
         public Vector3D? HitPos;
         public double? HitDist;
         public Type EventType;
-        public int DamageMulti = 1;
         public Stack<HitEntity> Pool;
         public Vector3D ShieldHitAngle;
         public void Clean()
@@ -465,7 +464,6 @@ namespace CoreSystems.Support
             PulseTrigger = false;
             SelfHit = false;
             Miss = false;
-            DamageMulti = 1;
             Pool.Push(this);
             Pool = null;
         }
