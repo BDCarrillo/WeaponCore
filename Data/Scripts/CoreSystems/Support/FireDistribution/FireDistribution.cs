@@ -57,6 +57,23 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution
         }
 
         /// <summary>
+        ///     The last tick this manager was queued for planning.
+        /// </summary>
+        public uint PlanTick { get; set; } = uint.MaxValue;
+
+        /// <summary>
+        ///     Computes the assignments of all systems for the current tick, if not done already.
+        ///     Only changes the state of this manager, so different managers can do this in parallel.
+        /// </summary>
+        public void PlanAssignments()
+        {
+            for (var systemIndex = 0; systemIndex < _systems.Length; systemIndex++)
+            {
+                _systems[systemIndex].SetupTickStart();
+            }
+        }
+
+        /// <summary>
         ///     Executes the active loop on all systems.
         /// </summary>
         public void ActiveLoop()
@@ -251,7 +268,7 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution
         /// <summary>
         ///     Runs the algorithm for the first time in a tick, if necessary.
         /// </summary>
-        private void SetupTickStart()
+        public void SetupTickStart()
         {
             var sessionTick = Session.I.Tick;
 
@@ -418,6 +435,7 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution
 
         /// <summary>
         ///     Periodically computes assignments. If the assignment differs from the PDC's current target, then it is guaranteed the minimum lock time condition is met, and we should attempt reassignment of the PDC.
+        ///     Releases targets, so it must be called from the main thread.
         /// </summary>
         public void ActiveLoop()
         {
@@ -454,11 +472,21 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support.FireDistribution
                     var weaponTarget = weaponRef.Target;
                     var currentTargetProjectile = weaponTarget?.TargetObject as Projectile;
                     
-                    if (currentTargetProjectile != assignedProjectile)
-                    {   
-                        // We assign it.
-                        // The target acquisition will run, and the weapon will get its assignment via AcquireProjectile.
+                    if (currentTargetProjectile == assignedProjectile || weaponRef.Comp.UserControlled)
+                    {
+                        continue;
+                    }
+
+                    // The target acquisition will run, and the weapon will get its assignment via AcquireProjectile.
+                    if (currentTargetProjectile == null)
+                    {
                         weaponRef.FastTargetResetTick = currentTick + 2;
+                    }
+                    else
+                    {
+                        // Weapons only look for a target when they don't have one:
+                        weaponTarget.Reset(currentTick, Target.States.FiredBurst);
+                        weaponRef.FastTargetResetTick = currentTick;
                     }
                 }
             }
