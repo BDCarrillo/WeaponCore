@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CoreSystems.Platform;
 using CoreSystems.Projectiles;
 using Sandbox.Game.Entities;
+using Sandbox.Game.EntityComponents;
 using Sandbox.ModAPI;
 using VRage.Game;
 using VRage.Game.Entity;
@@ -590,21 +591,22 @@ namespace CoreSystems.Support
             internal static bool UpdatePlayerLockState(long playerId)
             {
                 var s = Session.I;
-                PlayerMap playerMap;
-                if (!s.Players.TryGetValue(playerId, out playerMap))
+                IMyPlayer player;
+                if (!s.Players.TryGetValue(playerId, out player))
                 {
                     if (s.IsClient && !s.DeferredPlayerLock.ContainsKey(playerId))
                         s.DeferredPlayerLock[playerId] = 120;
                 }
-                else if (playerMap.Player.Character != null && playerMap.Player.Character.Components.TryGet(out playerMap.TargetFocus) && playerMap.Player.Character.Components.TryGet(out playerMap.TargetLock))
+                else
                 {
-                    playerMap.TargetFocusDef.AngularToleranceFromCrosshair = 25;
-                    playerMap.TargetFocusDef.FocusSearchMaxDistance = 0; //temp
-                    playerMap.TargetFocus.Init(playerMap.TargetFocusDef);
-                    return true;
-                }
-                else 
-                {
+                    var character = player.Character;
+                    MyTargetFocusComponent focus;
+                    MyTargetLockingComponent targetLock;
+                    if (character != null && character.Components.TryGet(out focus) && character.Components.TryGet(out targetLock))
+                    {
+                        focus.Init(s.TargetFocusDef);
+                        return true;
+                    }
                     if (s.IsClient && !s.DeferredPlayerLock.ContainsKey(playerId))
                         s.DeferredPlayerLock[playerId] = 120;
                 }
@@ -875,8 +877,8 @@ namespace CoreSystems.Support
             {
                 if (TotalEffect > 0)
                 {
-                    PlayerMap player;
-                    var playerName = Session.I.Players.TryGetValue(Ai.AiOwner, out player) ? player.Player.DisplayName ?? string.Empty : string.Empty;
+                    IMyPlayer player;
+                    var playerName = Session.I.Players.TryGetValue(Ai.AiOwner, out player) ? player.DisplayName ?? string.Empty : string.Empty;
                     Log.Stats($"{Ai.TopEntity?.DisplayName}\t{playerName}\t{(long)TotalEffect}\t{TotalPrimaryEffect}\t{TotalAoeEffect}\t{TotalShieldEffect}\t{TotalProjectileEffect}\t", Log.GridDmgStatsLog);
                 }
 

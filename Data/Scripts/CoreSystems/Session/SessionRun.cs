@@ -89,6 +89,12 @@ namespace CoreSystems
                     CleanClientPackets();
             }
 
+            if (PendingStagePackets.Count > 0)
+                DrainPendingStagePackets();
+
+            if (Tick60 && PendingApproachStarts.Count > 0)
+                CleanPendingApproachStarts();
+
             if (IsServer) {
                 if (Tick60) AcqManager.Observer();
                 if (Tick600) AcqManager.ReorderSleep();
@@ -128,6 +134,32 @@ namespace CoreSystems
 
             if (Tick3600 && MpActive) 
                 NetReport();
+
+            if (Tick600 && AdvSyncClient)
+            {
+                foreach (var launcher in FragmentLaunchers)
+                {
+                    if (launcher.Value.ExpireTick < Tick)
+                        ExpiredFragmentLaunchers.Add(launcher.Key);
+                }
+
+                for (int i = 0; i < ExpiredFragmentLaunchers.Count; i++)
+                    FragmentLaunchers.Remove(ExpiredFragmentLaunchers[i]);
+
+                ExpiredFragmentLaunchers.Clear();
+                var expired = ULongListPool.Get();
+                foreach (var pending in PendingDeltaVUsed)
+                {
+                    if (pending.Value < Tick)
+                        expired.Add(pending.Key);
+                }
+
+                for (int i = 0; i < expired.Count; i++)
+                    PendingDeltaVUsed.Remove(expired[i]);
+
+                expired.Clear();
+                ULongListPool.Return(expired);
+            }
 
             if (Tick180) 
                 ProfilePerformance();

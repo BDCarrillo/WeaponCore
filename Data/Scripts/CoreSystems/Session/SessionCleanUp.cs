@@ -107,6 +107,8 @@ namespace CoreSystems
 
             PacketsToClient.Clear();
             PacketsToServer.Clear();
+            PendingApproachStarts.Clear();
+            PendingStagePackets.Clear();
 
             AcqManager.Clean();
 

@@ -6,6 +6,7 @@ using CoreSystems.Projectiles;
 using CoreSystems.Support;
 using Sandbox.Game.Entities;
 using Sandbox.ModAPI;
+using VRage.Game.ModAPI;
 using VRage.Game.Entity;
 using VRageMath;
 using WeaponCore.Data.Scripts.CoreSystems.Support;
@@ -274,6 +275,22 @@ namespace CoreSystems
                             ShowLocalNotify(s, 5000, "White");
                             Log.Line(s);
                         }
+                        break;
+                    case PacketType.AdvProjectileStageSync:
+                        HandleAdvProjStagePacket(packetObj);
+                        break;
+                    case PacketType.ApproachStartStorageSync:
+                        HandleApproachStartStorageSync(packetObj);
+                        break;
+                    case PacketType.DeltaVUsedSync:
+                        Projectile p;
+                        var usedNetId = ((DeltaVUsedPacket)packetObj.Packet).NetId;
+                        if (ProjectilesByNetId.TryGetValue(usedNetId, out p))
+                            p.Info.TotalAcceleration = double.MaxValue;
+                        else
+                            PendingDeltaVUsed[usedNetId] = Tick + 600;
+                        packetObj.Packet.CleanUp();
+                        packetObj.Report.PacketValid = true;
                         break;
                     case PacketType.Invalid:
                     {
@@ -544,7 +561,6 @@ namespace CoreSystems
              * Builds a queue of packets for each client.
              * The states recorded in the queue are rolled back in time by each client's estimated OWL, with some applied interpolation (for the OWL smoothing).
              */
-            var players = new List<PlayerMap>();
             foreach (var packetEntry in AdvProjectilePositionFramesByNetId.Values)
             {
                 var pro = packetEntry.Pro;
@@ -554,26 +570,23 @@ namespace CoreSystems
                 {
                     continue;
                 }
-                
-                // P.S. These results can be memoized, but I doubt it would actually matter.
-                GetPlayersInRangeForPacket(packetEntry.TopEntity, players);
-
-                for (var playerIndex = 0; playerIndex < players.Count; playerIndex++)
+                var clients = pro.Info.AdvSyncClients;
+                for (var clientIndex = 0; clientIndex < clients.Count; clientIndex++)
                 {
-                    var playerMap = players[playerIndex];
+                    var steamId = clients[clientIndex];
                     
                     Queue<AdvProjectilePositionFrame> batch;
-                    if (!AdvProjectilePositionQueueByPlayerMap.TryGetValue(playerMap, out batch))
+                    if (!AdvProjectilePositionQueueBySteamId.TryGetValue(steamId, out batch))
                     {
                         batch = AdvProjectilePositionQueuePool.Count > 0
                             ? AdvProjectilePositionQueuePool.Pop()
                             : new Queue<AdvProjectilePositionFrame>();
                         
-                        AdvProjectilePositionQueueByPlayerMap.Add(playerMap, batch);
+                        AdvProjectilePositionQueueBySteamId.Add(steamId, batch);
                     }
 
                     TickLatency latency;
-                    if (!PlayerTickLatency.TryGetValue(playerMap.Player.SteamUserId, out latency))
+                    if (!PlayerTickLatency.TryGetValue(steamId, out latency))
                     {
                         latency = new TickLatency
                         {
@@ -611,14 +624,18 @@ namespace CoreSystems
                             Velocity = Vector3.Lerp(newFrame.Velocity, oldFrame.Velocity, t),
                             PrevVelocity0 = Vector3.Lerp(newFrame.PrevVelocity0, oldFrame.PrevVelocity0, t),
                             PrevVelocity1 = Vector3.Lerp(newFrame.PrevVelocity1, oldFrame.PrevVelocity1, t),
-                            InheritedSpeed = MathHelper.Lerp(newFrame.InheritedSpeed, oldFrame.InheritedSpeed, (float)t)
+                            InheritedSpeed = newFrame.InheritedSpeed.HasValue || oldFrame.InheritedSpeed.HasValue ? (float?)MathHelper.Lerp(newFrame.InheritedSpeed ?? 0, oldFrame.InheritedSpeed ?? 0, (float)t) : null,
+                            RelativeAge = newFrame.RelativeAge.HasValue && oldFrame.RelativeAge.HasValue ? MathHelper.Lerp(newFrame.RelativeAge.Value, oldFrame.RelativeAge.Value, (float)t) : newFrame.RelativeAge,
+                            Health = newFrame.Health,
+                            Frags = newFrame.Frags,
+                            LastFragTime = newFrame.LastFragTime,
+                            Random = newFrame.Random
                         };
                     }
-                    
+                    adjustedFrame.Random = buffer.GetHistory(0).Random;
+                    adjustedFrame.ApproachChangeCount = buffer.GetHistory(0).ApproachChangeCount;
                     batch.Enqueue(adjustedFrame);
                 }
-
-                players.Clear();
             }
             
             AdvProjectilePositionFramesByNetId.Clear();
@@ -633,9 +650,9 @@ namespace CoreSystems
             /*
              * Chunks the queues to a limited binary size for unreliable transport and sends packets stamped with a sequence ID.
              */
-            foreach (var kvp in AdvProjectilePositionQueueByPlayerMap)
+            foreach (var kvp in AdvProjectilePositionQueueBySteamId)
             {
-                var player = kvp.Key;
+                var steamId = kvp.Key;
                 var queue = kvp.Value;
 
                 while (queue.Count > 0)
@@ -649,7 +666,7 @@ namespace CoreSystems
                         MyModAPIHelper.MyMultiplayer.Static.SendMessageTo(
                             ClientPacketId, 
                             MyAPIGateway.Utilities.SerializeToBinary(protoContainer),
-                            player.Player.SteamUserId,
+                            steamId,
                             false
                         );
                         
@@ -662,17 +679,17 @@ namespace CoreSystems
             
             protoContainer.CleanUp();
             
-            AdvProjectilePositionQueueByPlayerMap.Clear();
+            AdvProjectilePositionQueueBySteamId.Clear();
         }
 
         // Extracted legacy logic from that method.
-        internal void GetPlayersInRangeForPacket(MyEntity contextEntity, List<PlayerMap> results)
+        internal void GetPlayersInRangeForPacket(MyEntity contextEntity, List<IMyPlayer> results)
         {
              var entityId = contextEntity?.GetTopMostParent().EntityId ?? -1;
              
              foreach (var p in Players.Values)
              {
-                 var steamId = p.Player.SteamUserId;
+                 var steamId = p.SteamUserId;
                  var sendPacket = contextEntity == null;
                 
                  if (!sendPacket)
@@ -693,7 +710,7 @@ namespace CoreSystems
                          CoreComponent comp;
                          var notGrid = !(contextEntity is MyCubeBlock);
                          var entity = notGrid && IdToCompMap.TryGetValue(contextEntity.EntityId, out comp) ? comp.TopEntity : contextEntity.GetTopMostParent();
-                         if (entity != null && EntityToMasterAi.TryGetValue(entity, out rootAi) && PlayerEntityIdInRange[p.Player.SteamUserId].Contains(rootAi.TopEntity.EntityId))
+                         if (entity != null && EntityToMasterAi.TryGetValue(entity, out rootAi) && PlayerEntityIdInRange[steamId].Contains(rootAi.TopEntity.EntityId))
                          {
                              sendPacket = true;
                          }
@@ -744,12 +761,12 @@ namespace CoreSystems
                 else
                 {
                     var entityId = packetInfo.Entity?.GetTopMostParent().EntityId ?? -1;
-                    foreach (var p in Players.Values)
+                    foreach (var p in Players)
                     {
-                        var steamId = p.Player.SteamUserId;
+                        var steamId = p.Value.SteamUserId;
                         var notSender = steamId != packet.SenderId;
                         
-                        var specialPlayer = sPlayerId == p.PlayerId;
+                        var specialPlayer = sPlayerId == p.Key;
                         var skipPlayer = hasSkipPlayer && specialPlayer;
 
                         byte[] bytesRewrite = null;
@@ -759,7 +776,18 @@ namespace CoreSystems
                             bytesRewrite = MyAPIGateway.Utilities.SerializeToBinary((Packet)packetInfo.Function(packet, steamId));
                         }
                         
-                        var sendPacket = notSender && (packetInfo.Entity == null || mustDeliver != null && Array.IndexOf(mustDeliver, steamId) >= 0);
+                        var sendPacket = notSender && packetInfo.Entity == null;
+                        if (notSender && !sendPacket && mustDeliver != null)
+                        {
+                            for (var j = 0; j < mustDeliver.Count; j++) // why is this faster than List.Contains :(
+                            {
+                                if (mustDeliver[j] == steamId)
+                                {
+                                    sendPacket = true;
+                                    break;
+                                }
+                            }
+                        }
                         if (!sendPacket && !skipPlayer && notSender)
                         {
                             HashSet<long> entityIds;
@@ -775,7 +803,7 @@ namespace CoreSystems
                                     CoreComponent comp;
                                     var notGrid = packetInfo.Entity != null && !(packetInfo.Entity is MyCubeBlock);
                                     var entity = notGrid && IdToCompMap.TryGetValue(packetInfo.Entity.EntityId, out comp) ? comp.TopEntity : packetInfo.Entity.GetTopMostParent();
-                                    if (entity != null && EntityToMasterAi.TryGetValue(entity, out rootAi) && PlayerEntityIdInRange[p.Player.SteamUserId].Contains(rootAi.TopEntity.EntityId))
+                                    if (entity != null && EntityToMasterAi.TryGetValue(entity, out rootAi) && PlayerEntityIdInRange[steamId].Contains(rootAi.TopEntity.EntityId))
                                     {
                                         sendPacket = true;
                                     }
@@ -788,12 +816,18 @@ namespace CoreSystems
                             MyModAPIHelper.MyMultiplayer.Static.SendMessageTo(
                                 ClientPacketId, 
                                 rewrite ? bytesRewrite : bytes,
-                                p.Player.SteamUserId,
+                                steamId,
                                 reliable
                             );
                             packetInfo.DeliveredClients?.Add(steamId);
                         }
                     }
+                }
+
+                if (mustDeliver != null)
+                {
+                    mustDeliver.Clear();
+                    ULongListPool.Return(mustDeliver);
                 }
             }
 
@@ -924,6 +958,18 @@ namespace CoreSystems
                         PacketWeaponHeatSyncPool.Push((WeaponHeatSyncPacket)pInfo.Packet);
                         break;
                     }
+                    case PacketType.DeltaVUsedSync:
+                        pInfo.Packet.CleanUp();
+                        DeltaVUsedPacketPool.Return((DeltaVUsedPacket)pInfo.Packet);
+                        break;
+                    case PacketType.AdvProjectileStageSync:
+                        pInfo.Packet.CleanUp();
+                        AdvProjectileStageSyncPacketPool.Return((AdvProjectileStageSyncPacket)pInfo.Packet);
+                        break;
+                    case PacketType.ApproachStartStorageSync:
+                        pInfo.Packet.CleanUp();
+                        ApproachStartStorageSyncPacketPool.Return((ApproachStartStorageSyncPacket)pInfo.Packet);
+                        break;
                     default:
                     {
                         if (pInfo.HasPooledResource)

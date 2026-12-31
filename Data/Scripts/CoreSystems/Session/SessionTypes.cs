@@ -156,7 +156,7 @@ namespace CoreSystems
                     if (I.MpActive)
                     {
                         foreach (var player in I.Players)
-                            NetworkTransfer(false, player.Value.Player.SteamUserId);
+                            NetworkTransfer(false, player.Value.SteamUserId);
                     }
                 }
                 else
@@ -1122,15 +1122,6 @@ namespace CoreSystems
             public double RestrictionBoxInflation = 0;
             public bool CheckForAnyPart = false;
         }
-    }
-
-    public class PlayerMap
-    {
-        public readonly MyTargetFocusComponentDefinition TargetFocusDef = new MyTargetFocusComponentDefinition();
-        public IMyPlayer Player;
-        public long PlayerId;
-        public MyTargetFocusComponent TargetFocus;
-        public MyTargetLockingComponent TargetLock;
     }
 
     public class GridGroupMap

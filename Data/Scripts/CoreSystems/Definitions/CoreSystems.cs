@@ -237,6 +237,7 @@ namespace CoreSystems.Support
         public readonly double HomeAzimuth;
         public readonly double HomeElevation;
         public readonly double MaxLockRange;
+        public readonly long SyncedFragmentLifeTime;
         public readonly float Barrel1AvTicks;
         public readonly float Barrel2AvTicks;
         public readonly float WepCoolDown;
@@ -448,6 +449,91 @@ namespace CoreSystems.Support
 
                 if (aConst.RequiresTarget)
                     requiresTarget = true;
+            }
+
+            var anyFullSync = false;
+            for (int i = 0; i < AmmoTypes.Length; i++)
+                anyFullSync |= AmmoTypes[i].AmmoDef.Const.FullSync;
+
+            if (anyFullSync)
+            {
+                var environment = Sandbox.Definitions.MyDefinitionManager.Static.EnvironmentDefinition;
+                var maxShipSpeed = Math.Max(environment.LargeShipMaxSpeed, environment.SmallShipMaxSpeed);
+                var lifeTimes = new long[AmmoTypes.Length];
+                var spawnTimes = new long[AmmoTypes.Length];
+                var nextSpawnTimes = new long[AmmoTypes.Length];
+                for (int i = 0; i < AmmoTypes.Length; i++)
+                {
+                    var ammoDef = AmmoTypes[i].AmmoDef;
+                    var aConst = ammoDef.Const;
+                    var trajectory = ammoDef.Trajectory;
+                    lifeTimes[i] = aConst.MaxLifeTime;
+
+                    var minSpeed = aConst.DesiredProjectileSpeed + Math.Min(0, Math.Min(trajectory.SpeedVariance.Start, trajectory.SpeedVariance.End)) - maxShipSpeed;
+                    if (trajectory.Guidance == AmmoDef.TrajectoryDef.GuidanceType.None && minSpeed > 0)
+                    {
+                        double seconds = aConst.MaxTrajectory / minSpeed;
+                        if (!aConst.AmmoSkipAccel)
+                            seconds += aConst.DesiredProjectileSpeed / aConst.AccelInMetersPerSec;
+
+                        var ticks = (long)Math.Ceiling(Math.Min(seconds * MyEngineConstants.UPDATE_STEPS_PER_SECOND, int.MaxValue));
+                        if (aConst.Ewar)
+                            ticks += trajectory.DeaccelTime;
+
+                        lifeTimes[i] = Math.Min(lifeTimes[i], ticks);
+                    }
+                }
+
+                var reached = true;
+                var unbounded = false;
+                for (int depth = 0; reached && !unbounded; depth++)
+                {
+                    reached = false;
+                    for (int i = 0; i < AmmoTypes.Length; i++)
+                        nextSpawnTimes[i] = -1;
+
+                    for (int i = 0; i < AmmoTypes.Length; i++)
+                    {
+                        var ammoDef = AmmoTypes[i].AmmoDef;
+                        var aConst = ammoDef.Const;
+                        var unlimited = aConst.FragMaxChildren == int.MaxValue;
+                        if (spawnTimes[i] < 0 || !aConst.HasFragment || depth >= aConst.FragMaxChildren)
+                            continue;
+
+                        if (unlimited && depth >= AmmoTypes.Length * 2)
+                        {
+                            unbounded = true;
+                            break;
+                        }
+
+                        var childTime = Math.Min(spawnTimes[i] + lifeTimes[i], int.MaxValue);
+                        for (int j = 0; j < AmmoTypes.Length; j++)
+                        {
+                            var child = AmmoTypes[j].AmmoDef;
+                            var spawns = child.AmmoRound.Equals(ammoDef.Fragment.AmmoRound);
+                            for (int k = 0; !spawns && aConst.FragmentPattern && k < aConst.AmmoPattern.Length; k++)
+                                spawns = aConst.AmmoPattern[k] != null && child.AmmoRound.Equals(aConst.AmmoPattern[k].AmmoRound);
+
+                            if (!spawns)
+                                continue;
+
+                            reached = true;
+                            nextSpawnTimes[j] = Math.Max(nextSpawnTimes[j], childTime);
+                            if (child.Const.FullSync)
+                            {
+                                unbounded |= childTime == int.MaxValue;
+                                SyncedFragmentLifeTime = Math.Max(SyncedFragmentLifeTime, childTime);
+                            }
+                        }
+                    }
+
+                    var temp = spawnTimes;
+                    spawnTimes = nextSpawnTimes;
+                    nextSpawnTimes = temp;
+                }
+
+                if (unbounded)
+                    SyncedFragmentLifeTime = 0;
             }
 
             HasRequiresTarget = requiresTarget;

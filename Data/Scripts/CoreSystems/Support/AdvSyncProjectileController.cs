@@ -1,3 +1,4 @@
+using System;
 using CoreSystems;
 using CoreSystems.Projectiles;
 using CoreSystems.Support;
@@ -8,24 +9,70 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support
 {
     internal struct AdvSyncProjectileFlightController
     {
-        public bool IsSet;
+        public bool IsSet, UseAltPositionPatch;
 
         public int Window, Ticks;
-        
+
         // Kinematic state of the client projectile at receive time:
         public Vector3D InitialPosition;
         public Vector3D InitialVelocity;
-        
+
         // Extrapolated server state (over the window) at receive time:
         public Vector3D FinalPosition, FinalLastPosition;
         public Vector3D FinalVelocity, FinalPrevVelocity1, FinalPrevVelocity0;
         
         // Rolling velocity history for consistent PrevVelocity0/1 during interpolation:
         public Vector3D VelPrev0, VelPrev1;
-        
+
+        public double SpringRate;
+
+        public Vector3D OffsetPos, OffsetVel, SimDirection;
+        public bool Applied;
+
+        public void Restore(Projectile projectile)
+        {
+            if (!Applied)
+                return;
+
+            Applied = false;
+            projectile.Position -= OffsetPos;
+            projectile.LastPosition -= OffsetPos;
+            projectile.Velocity -= OffsetVel;
+            projectile.Direction = SimDirection;
+            Vector3D.Dot(ref projectile.Velocity, ref projectile.Velocity, out projectile.VelocityLengthSqr);
+        }
+
         public void Step(Projectile projectile)
         {
-            var t = ++Ticks / (double)Window;
+            ++Ticks;
+
+            if (UseAltPositionPatch)
+            {
+                const double step = Session.StepConst;
+                var a = OffsetPos;
+                var b = OffsetVel + SpringRate * OffsetPos;
+                var decay = Math.Exp(-SpringRate * step);
+                OffsetPos = (a + b * step) * decay;
+                OffsetVel = (b - SpringRate * (a + b * step)) * decay;
+
+                if (OffsetPos.LengthSquared() < 1e-4 && OffsetVel.LengthSquared() < 1e-2)
+                {
+                    IsSet = false;
+                    Applied = false;
+                    return;
+                }
+
+                SimDirection = projectile.Direction;
+                projectile.Position += OffsetPos;
+                projectile.Velocity += OffsetVel;
+                Applied = true;
+
+                if (!Vector3D.IsZero(projectile.Velocity))
+                    Vector3D.Normalize(ref projectile.Velocity, out projectile.Direction);
+
+                Vector3D.Dot(ref projectile.Velocity, ref projectile.Velocity, out projectile.VelocityLengthSqr);
+                return;
+            }
 
             if (Ticks >= Window)
             {
@@ -47,6 +94,7 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support
                 return;
             }
 
+            var t = Ticks / (double)Window;
             var u = Window * Session.StepConst;
             var v0 = InitialVelocity * u;
             var v1 = FinalVelocity * u;
@@ -62,7 +110,6 @@ namespace WeaponCore.Data.Scripts.CoreSystems.Support
                 ref v1, ref FinalPosition,
                 t
             );
-
             projectile.PrevVelocity0 = VelPrev0;
             projectile.PrevVelocity1 = VelPrev1;
             VelPrev0 = VelPrev1;

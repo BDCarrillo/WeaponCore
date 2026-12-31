@@ -476,7 +476,7 @@ namespace CoreSystems
             foreach (var item in Players) {
 
                 var playerId = item.Key;
-                var player = item.Value.Player;
+                var player = item.Value;
 
                 if (player == null)
                     continue;
@@ -1295,15 +1295,15 @@ namespace CoreSystems
                 Ai.TargetInfo info;
                 if (topmost != null && ai.Construct.RootAi.Construct.PreviousTargets.Add(topmost) && ai.Targets.TryGetValue(topmost, out info))
                 {
-                    PlayerMap weaponOwner;
+                    IMyPlayer weaponOwner;
                     Players.TryGetValue(ownerId, out weaponOwner);
-                    var wOwner = weaponOwner != null && !string.IsNullOrEmpty(weaponOwner.Player.DisplayName) ? $"{weaponOwner.Player.DisplayName}({ownerId})" : $"{ownerId}";
+                    var wOwner = weaponOwner != null && !string.IsNullOrEmpty(weaponOwner.DisplayName) ? $"{weaponOwner.DisplayName}({ownerId})" : $"{ownerId}";
                     var weaponFaction = MyAPIGateway.Session.Factions.TryGetPlayerFaction(ownerId);
                     var wFaction = weaponFaction != null && !string.IsNullOrEmpty(weaponFaction.Name) ? $"{weaponFaction.Name}({weaponFaction.FactionId})" : "NA";
 
-                    PlayerMap aiOwner;
+                    IMyPlayer aiOwner;
                     Players.TryGetValue(ai.AiOwner, out aiOwner);
-                    var aOwner = aiOwner != null && !string.IsNullOrEmpty(aiOwner.Player.DisplayName) ? $"{aiOwner.Player.DisplayName}({ai.AiOwner})" : $"{ai.AiOwner}";
+                    var aOwner = aiOwner != null && !string.IsNullOrEmpty(aiOwner.DisplayName) ? $"{aiOwner.DisplayName}({ai.AiOwner})" : $"{ai.AiOwner}";
                     var aiFaction = MyAPIGateway.Session.Factions.TryGetPlayerFaction(ai.AiOwner);
                     var aFaction = aiFaction != null && !string.IsNullOrEmpty(aiFaction.Name) ? $"{aiFaction.Name}({aiFaction.FactionId})" : "NA";
 

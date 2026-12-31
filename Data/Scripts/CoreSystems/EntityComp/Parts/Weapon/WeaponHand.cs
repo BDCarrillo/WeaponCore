@@ -37,7 +37,7 @@ namespace CoreSystems.Platform
                     }
                     else if (Session.I.IsServer)
                     {
-                        var steamId = Session.I.Players[GunBase.OwnerIdentityId].Player.SteamUserId;
+                        var steamId = Session.I.Players[GunBase.OwnerIdentityId].SteamUserId;
                         if (Session.I.PlayerEntityIdInRange.ContainsKey(steamId))
                             Session.I.PlayerEntityIdInRange[steamId].Add(rifle.EntityId);
                     }

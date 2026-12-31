@@ -74,7 +74,10 @@ namespace CoreSystems
         AdvProjectilePositionSyncs,
         ClientAmmoRequest,
         WeaponHeatSync,
-        DebugTogglePacket
+        DebugTogglePacket,
+        AdvProjectileStageSync,
+        ApproachStartStorageSync,
+        DeltaVUsedSync
     }
 
     #region Packets
@@ -126,6 +129,9 @@ namespace CoreSystems
     [ProtoInclude(53, typeof(WeaponHeatSyncPacket))]
     [ProtoInclude(54, typeof(WeaponOverridesPacket))]
     [ProtoInclude(55, typeof(UserTagPacket))]
+    [ProtoInclude(56, typeof(AdvProjectileStageSyncPacket))]
+    [ProtoInclude(57, typeof(ApproachStartStorageSyncPacket))]
+    [ProtoInclude(58, typeof(DeltaVUsedPacket))]
     public class Packet
     {
         [ProtoMember(1)] internal long EntityId;
@@ -300,6 +306,8 @@ namespace CoreSystems
         {
             var target = p.Info.Target;
             var storage = p.Info.Storage;
+            var oldProjectile = target.TargetState == Target.TargetStates.IsProjectile ? target.TargetObject as Projectile : null;
+            oldProjectile?.Seekers.Remove(p);
             
             switch (Type)
             {
@@ -314,6 +322,7 @@ namespace CoreSystems
                         return true;
                     }
 
+                    oldProjectile?.Seekers.Add(p);
                     DebugLog.Warning($"AdvSyncTargetInfo$ApplyTo could not get Entity {EntityId}");
                     return false;
                 }
@@ -325,10 +334,11 @@ namespace CoreSystems
                         target.TargetObject = targetPro;
                         target.TargetState = Target.TargetStates.IsProjectile;
                         target.TargetPos = targetPro.Position;
-                        //targetPro.Seekers.Add(p);
+                        targetPro.Seekers.Add(p);
                         return true;
                     }
 
+                    oldProjectile?.Seekers.Add(p);
                     DebugLog.Warning($"AdvSyncTargetInfo$ApplyTo could not get Projectile {ProjectileNetId}");
                     return false;
                 }
@@ -359,7 +369,7 @@ namespace CoreSystems
                     fakeTarget.FakeInfo.LinearVelocity = LinearVelocity ?? Vector3.Zero;
                     fakeTarget.FakeInfo.Acceleration = Acceleration ?? Vector3.Zero;
 
-                    storage.ManualMode = FakeType == AdvSyncFakeType.Invalid;
+                    storage.ManualMode = FakeType == AdvSyncFakeType.Manual;
                     
                     if (FakeEntityId != 0)
                     {
@@ -401,6 +411,7 @@ namespace CoreSystems
         [ProtoMember(8)] internal ushort SpawnDepth;
         [ProtoMember(9)] internal AdvSyncTargetInfo TargetInfo;
         [ProtoMember(10)] internal XorShiftRandomStruct RandomState;
+        [ProtoMember(11)] internal Vector3D OriginUp;
         
         public override void CleanUp()
         {
@@ -415,6 +426,7 @@ namespace CoreSystems
             SpawnDepth = 0;
             TargetInfo = default(AdvSyncTargetInfo);
             RandomState = default(XorShiftRandomStruct);
+            OriginUp = Vector3D.Zero;
         }
     }
     
@@ -467,10 +479,16 @@ namespace CoreSystems
         [ProtoMember(3)] public Vector3 Velocity;
         [ProtoMember(4)] public Vector3 PrevVelocity0;
         [ProtoMember(5)] public Vector3 PrevVelocity1;
-        [ProtoMember(6)] public Vector3 RandOffsetDir;
-        [ProtoMember(7)] public Vector3D OffsetTarget;
+        [ProtoMember(6)] public Vector3? RandOffsetDir;
+        [ProtoMember(7)] public Vector3D? OffsetTarget;
         [ProtoMember(8)] public float AngleVariance;
-        [ProtoMember(9)] public float InheritedSpeed;
+        [ProtoMember(9)] public float? InheritedSpeed;
+        [ProtoMember(10)] public float? RelativeAge;
+        [ProtoMember(11)] public float? Health;
+        [ProtoMember(12)] public int? Frags;
+        [ProtoMember(13)] public float? LastFragTime;
+        [ProtoMember(14)] public XorShiftRandomStruct? Random;
+        [ProtoMember(15)] public int? ApproachChangeCount;
     }
 
     internal struct AdvProjectilePositionSyncEntry
@@ -1105,6 +1123,91 @@ namespace CoreSystems
             Overheated = false;
         }
     }
-    
+
+    [ProtoContract]
+    public class AdvProjectileStageSyncPacket : Packet
+    {
+        [ProtoMember(1)] internal ulong NetId;
+        [ProtoMember(2)] internal int RequestedStage;
+        [ProtoMember(3)] internal int LastActivatedStage;
+        [ProtoMember(4)] internal int ApproachChangeCount;
+        
+        [ProtoMember(5)] internal XorShiftRandomStruct? Random;
+        [ProtoMember(6)] internal float? Health;
+        [ProtoMember(8)] internal float? RelativeAge;
+        [ProtoMember(9)] internal int? Frags;
+        [ProtoMember(10)] internal float? LastFragTime; // precision loss is acceptable
+
+        [ProtoMember(11)] internal int? RunCount;
+        [ProtoMember(12)] internal Vector3D? StoredPosition;
+
+        [ProtoMember(13)] internal Vector3D? StartStoredPosition;
+        [ProtoMember(14)] internal float? StartAgeDelta;
+        [ProtoMember(15)] internal float? StartHealth;
+        [ProtoMember(16)] internal int? StartFrags;
+        [ProtoMember(17)] internal float? StartDistanceDelta;
+        [ProtoMember(18)] internal float? AngleVariance;
+        public override void CleanUp()
+        {
+            base.CleanUp();
+            NetId = 0;
+            RequestedStage = 0;
+            LastActivatedStage = 0;
+            ApproachChangeCount = 0;
+            Health = null;
+            RelativeAge = null;
+            Frags = null;
+            LastFragTime = null;
+
+            RunCount = null;
+            AngleVariance = null;
+            StoredPosition = null;
+            Random = null;
+
+            StartStoredPosition = null;
+            StartAgeDelta = null;
+            StartHealth = null;
+            StartFrags = null;
+            StartDistanceDelta = null;
+        }
+    }
+
+    [ProtoContract]
+    public class ApproachStartStorageSyncPacket : Packet
+    {
+        [ProtoMember(1)] internal ulong NetId;
+        [ProtoMember(2)] internal int StageNum;
+        [ProtoMember(3)] internal Vector3D? StoredPosition;
+        [ProtoMember(4)] internal float? StartAgeDelta;
+        [ProtoMember(5)] internal float? StartHealth;
+        [ProtoMember(6)] internal int? StartFrags;
+        [ProtoMember(7)] internal float? StartDistanceDelta;
+        [ProtoMember(8)] internal int? StoredAtChangeCount;
+
+        public override void CleanUp()
+        {
+            base.CleanUp();
+            NetId = 0;
+            StageNum = -1;
+            StoredAtChangeCount = null;
+            StoredPosition = null;
+            StartAgeDelta = null;
+            StartHealth = null;
+            StartFrags = null;
+            StartDistanceDelta = null;
+        }
+    }
+
+    [ProtoContract]
+    public class DeltaVUsedPacket : Packet
+    {
+        [ProtoMember(1)] public ulong NetId;
+
+        public override void CleanUp()
+        {
+            base.CleanUp();
+            NetId = 0;
+        }
+    }
     #endregion
 }

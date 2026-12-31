@@ -57,6 +57,8 @@ namespace CoreSystems.Projectiles
                 {
                     info.AdvSyncId = gen.AdvNetId;
                     Session.I.ProjectilesByNetId[info.AdvSyncId] = p;
+                    if (Session.I.PendingDeltaVUsed.Remove(info.AdvSyncId))
+                        info.TotalAcceleration = double.MaxValue;
 
                     info.SpawnDepth = gen.SpawnDepth;
                     info.IsFragment = gen.SpawnDepth > 0;
@@ -115,6 +117,7 @@ namespace CoreSystems.Projectiles
                         spawnPacket.TargetInfo = AdvSyncTargetInfo.FromProjectile(p);
                         spawnPacket.SpawnDepth = 0;
                         spawnPacket.RandomState = info.Random;
+                        spawnPacket.OriginUp = muzzle.UpDirection;
                     
                         Session.I.PacketsToClient.Add(new Session.PacketInfo
                         {

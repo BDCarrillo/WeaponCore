@@ -102,6 +102,44 @@ namespace CoreSystems.Projectiles
             {
                 s.ApproachInfo = aConst.ApproachInfoPool.Count > 0 ? aConst.ApproachInfoPool.Pop() : new ApproachInfo(aConst);
                 s.ApproachInfo.TargetPos = TargetPosition;
+
+                if (session.AdvSyncClient && Info.AdvSyncId != 0 && aConst.SyncApproachChanges)
+                {
+                    List<PendingApproachStart> pendingList;
+                    if (session.PendingApproachStarts.TryGetValue(Info.AdvSyncId, out pendingList))
+                    {
+                        var ainfo = s.ApproachInfo;
+                        for (var i = 0; i < pendingList.Count; i++)
+                        {
+                            var stored = pendingList[i];
+                            if (stored.Slot < 0 || stored.Slot >= ainfo.Storage.Length)
+                                continue;
+
+                            if (stored.StoredPosition.HasValue)
+                            {
+                                var st = ainfo.Storage[stored.Slot];
+                                st.StoredPosition = stored.StoredPosition.Value;
+                                st.ServerStoredAtChangeCount = stored.StoredAtChangeCount ?? -1;
+                                st.ServerStoredValue = stored.StoredPosition.Value;
+                                st.ServerStoredPending = true;
+                            }
+
+                            if (stored.HasBaselines && stored.Slot < aConst.ApproachesCount)
+                            {
+                                ainfo.PendingBaselineStage = stored.Slot;
+                                ainfo.PendingBaselineChangeCount = stored.StoredAtChangeCount ?? -1;
+                                ainfo.PendingBaselineTick = stored.Tick;
+                                ainfo.PendingStartHealth = stored.Health;
+                                ainfo.PendingStartFrags = stored.Frags;
+                                ainfo.PendingStartAgeDelta = stored.AgeDelta;
+                                ainfo.PendingStartDistanceDelta = stored.DistanceDelta;
+                            }
+                        }
+
+                        session.PendingApproachStarts.Remove(Info.AdvSyncId);
+                        session.PendingApproachListPool.Return(pendingList);
+                    }
+                }
             }
             else if (aConst.IsDrone)
             {
@@ -431,13 +469,16 @@ namespace CoreSystems.Projectiles
                 deathPacket.HitPositionTarget = Vector3D.Transform(Info.ProHit.LastHit, txWorldTarget);
                 deathPacket.HitVelocityTarget = Vector3D.TransformNormal(Velocity, txWorldTarget);
             }
-            
+
+            var clients = Session.I.ULongListPool.Get();
+            clients.AddList(Info.AdvSyncClients);
+
             Session.I.PacketsToClient.Add(new Session.PacketInfo
             {
                 Packet = deathPacket,
                 Entity = Info.Weapon.Comp.CoreEntity,
                 HasPooledResource = true,
-                MustDeliverClients = Info.AdvSyncClients.ToArray()
+                MustDeliverClients = clients
             });
         }
         
@@ -548,7 +589,7 @@ namespace CoreSystems.Projectiles
             var ai = Info.Ai;
             var session = Session.I;
             var speedCapMulti = 1d;
-            var totalAccelSq = aConst.MaxAccelerationSqr;
+            var totalAccel = aConst.MaxAcceleration;
             var deAccelMulti = 1d;
 
             if (aConst.TimedFragments && Info.SpawnDepth < aConst.FragMaxChildren && Info.RelativeAge >= aConst.FragStartTime && Info.RelativeAge - Info.LastFragTime > aConst.FragInterval && Info.Frags < aConst.MaxFrags && State <= ProjectileState.Detonate)
@@ -607,7 +648,14 @@ namespace CoreSystems.Projectiles
                     if (s.ZombieLifeTime > 0)
                     {
                         s.ZombieLifeTime = 0;
-                        if (!(Session.I.AdvSyncClient && aConst.FullSync))
+                        if (Session.I.AdvSyncClient && aConst.FullSync)
+                        {
+                            Info.Random.NextDouble();
+                            Info.Random.NextDouble();
+                            if (Info.PrevRelativeAge > -1)
+                                s.LastOffsetTime = (int)Info.RelativeAge;
+                        }
+                        else
                             OffSetTarget();
                     }
                     var targetPos = Vector3D.Zero;
@@ -635,12 +683,22 @@ namespace CoreSystems.Projectiles
 
                     if (aConst.TargetOffSet)
                     {
-                        if (Info.RelativeAge - s.LastOffsetTime > 300 && !(Session.I.AdvSyncClient && aConst.FullSync))
+                        if (Info.RelativeAge - s.LastOffsetTime > 300)
                         {
                             double dist;
                             Vector3D.DistanceSquared(ref Position, ref targetPos, out dist);
                             if (dist < aConst.SmartOffsetSqr + VelocityLengthSqr && Vector3D.Dot(Direction, Position - targetPos) > 0)
-                                OffSetTarget();
+                            {
+                                if (Session.I.AdvSyncClient && aConst.FullSync)
+                                {
+                                    Info.Random.NextDouble();
+                                    Info.Random.NextDouble();
+                                    if (Info.PrevRelativeAge > -1)
+                                        s.LastOffsetTime = (int)Info.RelativeAge;
+                                }
+                                else
+                                    OffSetTarget();
+                            }
                         }
                         targetPos += OffsetTarget;
                     }
@@ -685,10 +743,15 @@ namespace CoreSystems.Projectiles
                         Vector3D.DistanceSquared(ref Position, ref TargetPosition, out dist);
                         if (dist < aConst.SmartOffsetSqr + VelocityLengthSqr && Vector3D.Dot(Direction, Position - TargetPosition) > 0)
                         {
-                            if (!(Session.I.AdvSyncClient && aConst.FullSync))
+                            if (Session.I.AdvSyncClient && aConst.FullSync)
                             {
-                                OffSetTarget(true);
+                                Info.Random.NextDouble();
+                                Info.Random.NextDouble();
+                                if (Info.PrevRelativeAge > -1)
+                                    s.LastOffsetTime = (int)Info.RelativeAge;
                             }
+                            else
+                                OffSetTarget(true);
                             
                             TargetPosition += OffsetTarget;
                         }
@@ -707,15 +770,33 @@ namespace CoreSystems.Projectiles
                 
                 if (aConst.HasApproaches && (s.ApproachInfo.Active || s.RequestedStage == -1))
                 {
-                    ProcessApproach(ref accelMpsMulti, ref speedCapMulti, ref disableAvoidance, ref zeroEffortNav, TargetPosition, s.LastActivatedStage, targetLock, ref totalAccelSq, ref deAccelMulti);
+                    ProcessApproach(ref accelMpsMulti, ref speedCapMulti, ref disableAvoidance, ref zeroEffortNav, TargetPosition, s.LastActivatedStage, targetLock, ref totalAccel, ref deAccelMulti);
                     s.ApproachInfo.Active = s.RequestedStage < aConst.ApproachesCount && s.RequestedStage >= 0;
+                }
+
+                if (aConst.HasApproaches && s.ApproachInfo.HeldStagePacket != null && session.Tick > s.ApproachInfo.HeldStageTick)
+                    FlushHeldStagePacket();
+
+                if (session.AdvSyncClient && aConst.SyncApproachChanges)
+                {
+                    var ainfo = s.ApproachInfo;
+                    if (ainfo.HasServerSnapshot && ainfo.ApproachChangeCount > ainfo.ServerSnapshotCount 
+                        && session.Tick - ainfo.LastStageChangeTick > (uint)Math.Max(5, (int)Math.Ceiling(session.ClientOwlTicks * 2)) 
+                        && session.Tick - ainfo.ServerSnapshotTick > (uint)Math.Max(5, (int)Math.Ceiling(session.ClientOwlTicks * 2)))
+                    {
+                        s.RequestedStage = ainfo.ServerSnapshotRequested;
+                        s.LastActivatedStage = ainfo.ServerSnapshotLastActivated;
+                        ainfo.ApproachChangeCount = ainfo.ServerSnapshotCount;
+                        ainfo.Active = s.RequestedStage >= 0 && s.RequestedStage < aConst.ApproachesCount;
+                        ainfo.HasServerSnapshot = false;
+                    }
                 }
 
                 #region Navigation
                 Vector3D commandedAccel;
                 Vector3D missileToTargetNorm = Vector3D.Zero;
                 var fastEnoughToTurn = VelocityLengthSqr >= aConst.MinTurnSpeedSqr;
-                if (!aConst.NoSteering && fastEnoughToTurn && Info.TotalAcceleration <= totalAccelSq)
+                if (!aConst.NoSteering && fastEnoughToTurn && Info.TotalAcceleration <= totalAccel)
                 {
                     Vector3D targetAcceleration = Vector3D.Zero;
                     if (s.LastVelocity.HasValue)
@@ -783,17 +864,25 @@ namespace CoreSystems.Projectiles
                     var currentSmartCheck = Info.RelativeAge % aConst.OffsetTime;
                     var smartCheck = prevSmartCheck < 0 || prevSmartCheck > currentSmartCheck;
 
-                    if (smartCheck && !Vector3D.IsZero(Direction) && MyUtils.IsValid(Direction) && !(Session.I.AdvSyncClient && aConst.FullSync))
+                    if (smartCheck && !Vector3D.IsZero(Direction) && MyUtils.IsValid(Direction))
                     {
-                        var up = Vector3D.CalculatePerpendicularVector(Direction);
-                        var right = Vector3D.Cross(Direction, up);
-                        var angle = Info.Random.NextDouble() * MathHelper.TwoPi;
-                        s.RandOffsetDir = Math.Sin(angle) * up + Math.Cos(angle) * right;
-                        s.RandOffsetDir *= aConst.OffsetRatio;
-                        
-                        if (Session.I.AdvSyncServer && Info.AdvSyncId != 0 && aConst.PositionUpdateOnRandomize)
+                        if (Session.I.AdvSyncClient && aConst.FullSync)
                         {
-                            SendAdvSyncPositionPacket();
+                            if (!aConst.SyncRandomState)
+                                Info.Random.NextDouble();
+                        }
+                        else
+                        {
+                            var up = Vector3D.CalculatePerpendicularVector(Direction);
+                            var right = Vector3D.Cross(Direction, up);
+                            var angle = Info.Random.NextDouble() * MathHelper.TwoPi;
+                            s.RandOffsetDir = Math.Sin(angle) * up + Math.Cos(angle) * right;
+                            s.RandOffsetDir *= aConst.OffsetRatio;
+
+                            if (Session.I.AdvSyncServer && Info.AdvSyncId != 0 && aConst.PositionUpdateOnRandomize)
+                            {
+                                SendAdvSyncPositionPacket();
+                            }
                         }
                     }
 
@@ -924,11 +1013,35 @@ namespace CoreSystems.Projectiles
                 proposedVel = (useLegacy ? Direction : Vector3D.Normalize(proposedVel)) * speedCap; //Decoupled Direction except for legacy
                 VelocityLengthSqr = proposedVel.LengthSquared();
             }
-            else
-                Info.TotalAcceleration += (proposedVel - PrevVelocity1).LengthSquared();
+            else if (Info.TotalAcceleration <= totalAccel)
+            {
+                Info.TotalAcceleration += (proposedVel - Velocity).Length();
+                if (Info.TotalAcceleration > totalAccel && aConst.SyncTotalAcceleration && Info.AdvSyncId != 0)
+                {
+                    if (Session.I.AdvSyncClient)
+                        Info.TotalAcceleration = totalAccel;
+                    else if (Session.I.AdvSyncServer)
+                    {
+                        var packet = Session.I.DeltaVUsedPacketPool.Get();
+                        packet.PType = PacketType.DeltaVUsedSync;
+                        packet.NetId = Info.AdvSyncId;
+
+                        var clients = Session.I.ULongListPool.Get();
+                        clients.AddList(Info.AdvSyncClients);
+
+                        Session.I.PacketsToClient.Add(new Session.PacketInfo
+                        {
+                            Packet = packet,
+                            Entity = Info.Weapon.Comp.CoreEntity,
+                            HasPooledResource = true,
+                            MustDeliverClients = clients
+                        });
+                    }
+                }
+            }
             PrevVelocity0 = PrevVelocity1;
             PrevVelocity1 = Velocity;
-            if (Info.TotalAcceleration > totalAccelSq)
+            if (Info.TotalAcceleration > totalAccel)
                 proposedVel = Velocity;
 
             Velocity = proposedVel;
@@ -979,7 +1092,7 @@ namespace CoreSystems.Projectiles
             return true;
         }
 
-        private void ProcessApproach(ref double accelMpsMulti, ref double speedCapMulti, ref bool disableAvoidance, ref bool zeroEffortNav, Vector3D targetPos, int lastActiveStage, bool targetLock, ref double totalAccelSq, ref double deAccelMulti)
+        private void ProcessApproach(ref double accelMpsMulti, ref double speedCapMulti, ref bool disableAvoidance, ref bool zeroEffortNav, Vector3D targetPos, int lastActiveStage, bool targetLock, ref double totalAccel, ref double deAccelMulti)
         {
             var s = Session.I;
             var aConst = Info.AmmoDef.Const;
@@ -1155,11 +1268,19 @@ namespace CoreSystems.Projectiles
 
                 if (approach.HasAngleOffset)
                 {
-                    if (stageChange && approach.ModAngleOffset && !(Session.I.AdvSyncClient && aConst.FullSync))
+                    if (stageChange && approach.ModAngleOffset)
                     {
-                        var min = approach.Definition.AngleVariance.Start;
-                        var max = approach.Definition.AngleVariance.End;
-                        aInfo.AngleVariance = Info.Random.NextDouble() * (max - min) + min;
+                        if (Session.I.AdvSyncClient && aConst.FullSync)
+                        {
+                            if (!aConst.SyncRandomState)
+                                Info.Random.NextDouble();
+                        }
+                        else
+                        {
+                            var min = approach.Definition.AngleVariance.Start;
+                            var max = approach.Definition.AngleVariance.End;
+                            aInfo.AngleVariance = Info.Random.NextDouble() * (max - min) + min;
+                        }
                     }
 
                     var angle = (approach.AngleOffset + aInfo.AngleVariance) * MathHelper.Pi;
@@ -1339,7 +1460,7 @@ namespace CoreSystems.Projectiles
                 {
                     accelMpsMulti = aConst.AccelInMetersPerSec * approach.AccelMulti;
                     speedCapMulti = approach.SpeedCapMulti;
-                    totalAccelSq *= approach.TotalAccelMultiSq;
+                    totalAccel *= approach.TotalAccelMulti;
                     deAccelMulti = approach.DeAccelMulti;
 
                     var fwdDestDir = approach.Forward == FwdRelativeTo.ForwardElevationDirection;
@@ -1459,8 +1580,14 @@ namespace CoreSystems.Projectiles
                 bool end5 = CheckApproachCondition(approach.EndCon5, approach.End5Value, approach.EndAnd, ref targetPos, aConst, aInfo, approach, ref surfacePos, ref positionB, ref positionC, ref timeSinceSpawn, ref nextSpawn, ref endLineC, ref endLineB);
                 #endregion
 
+                var serverStaging = s.AdvSyncClient && Info.AdvSyncId != 0 && aConst.SyncApproachChanges;
                 if (approach.EndAnd && end1 && end2 && end3 && end4 && end5 || !approach.EndAnd && (end1 || end2 || end3 || end4 || end5))
-                    ApproachEnd(approach, end1, end2, end3, end4, end5, ref positionB, ref positionC, ref targetPos);
+                {
+                    if (serverStaging)
+                        CountLocalRestart(approach, end1, end2, end3, end4, end5);
+                    else
+                        ApproachEnd(approach, end1, end2, end3, end4, end5, ref positionB, ref positionC, ref targetPos);
+                }
 
                 if (s.DebugMod && s.HandlesInput)
                     ApproachDebug(approach, ref positionC, ref positionB, ref elOffset, ref heightOffset, ref targetPos, start1, start2, end1, end2, end3, end4, end5, nextSpawn, timeSinceSpawn, stageChange);
@@ -1692,6 +1819,7 @@ namespace CoreSystems.Projectiles
             storage.LastActivatedStage = storage.RequestedStage;
             var def = approach.Definition;
             var endEvent = def.StartEvent;
+            Vector3D? storedStart = null;
             switch (endEvent)
             {
                 case StageEvents.EndProjectile:
@@ -1710,40 +1838,149 @@ namespace CoreSystems.Projectiles
                 case StageEvents.StorePositionA:
                 case StageEvents.StorePositionB:
                 case StageEvents.StorePositionC:
+                    var s = storage.ApproachInfo.Storage[storage.RequestedStage];
+                    var prevStored = s.StoredPosition;
                     switch (def.StoredStartType)
                     {
                         case RelativeTo.Target:
-                            storage.ApproachInfo.Storage[storage.RequestedStage].StoredPosition = TargetPosition;
+                            s.StoredPosition = TargetPosition;
                             break;
                         case RelativeTo.PositionA:
-                            storage.ApproachInfo.Storage[storage.RequestedStage].StoredPosition = Position;
+                            s.StoredPosition = Position;
                             break;
                         case RelativeTo.Shooter:
                             var blockPos = Info.Weapon.Comp.CoreEntity.PositionComp.WorldAABB.Center;
                             blockPos = !Vector3D.IsZero(blockPos) ? blockPos : Info.Origin;
-                            storage.ApproachInfo.Storage[storage.RequestedStage].StoredPosition = blockPos;
+                            s.StoredPosition = blockPos;
                             break;
                         case RelativeTo.Nothing:
                             var storeC = endEvent == StageEvents.StoreDontUse || endEvent == StageEvents.StorePositionDontUse || endEvent == StageEvents.StorePositionC;
-                            storage.ApproachInfo.Storage[storage.RequestedStage].StoredPosition = storeC ? positionC : endEvent != StageEvents.StorePositionA ? positionB : Position;
+                            s.StoredPosition = storeC ? positionC : endEvent != StageEvents.StorePositionA ? positionB : Position;
                             break;
                         case RelativeTo.MidPoint:
-                            storage.ApproachInfo.Storage[storage.RequestedStage].StoredPosition = Vector3D.Lerp(positionC, positionB, 0.5);
+                            s.StoredPosition = Vector3D.Lerp(positionC, positionB, 0.5);
                             break;
                         case RelativeTo.StoredStartLocalPosition:
                             var storeB = endEvent == StageEvents.StoreDontUse || endEvent == StageEvents.StorePositionDontUse || endEvent == StageEvents.StorePositionB;
                             var storePos = storeB ? positionB : endEvent != StageEvents.StorePositionA ? positionC : Position;
-                            storage.ApproachInfo.Storage[storage.RequestedStage].StoredPosition = Vector3D.Transform(storePos, Info.Weapon.Comp.TopEntity.PositionComp.WorldMatrixNormalizedInv);
+                            s.StoredPosition = Vector3D.Transform(storePos, Info.Weapon.Comp.TopEntity.PositionComp.WorldMatrixNormalizedInv);
                             break;
                         default:
-                            storage.ApproachInfo.Storage[storage.RequestedStage].StoredPosition = targetPos;
+                            s.StoredPosition = targetPos;
                             break;
                     }
+
+                    if (Session.I.AdvSyncClient && s.ServerStoredAtChangeCount == storage.ApproachInfo.ApproachChangeCount)
+                        s.StoredPosition = prevStored;
+
+                    storedStart = s.StoredPosition;
                     break;
                 case StageEvents.ForceRetarget:
                     NewTarget();
                     break;
             }
+
+            if (Info.AmmoDef.Const.SyncApproachChanges)
+            {
+                var aInfo = storage.ApproachInfo;
+                var aConst = Info.AmmoDef.Const;
+                if (Session.I.AdvSyncServer && Info.AdvSyncId != 0)
+                {
+                    var startDelay = Info.RelativeAge - aInfo.RelativeAgeStart;
+                    var sendBaselines = aConst.ApproachBaselineSync;
+                    if (storedStart.HasValue || sendBaselines)
+                    {
+                        var held = aInfo.HeldStagePacket;
+                        if (held != null && held.RequestedStage == storage.RequestedStage)
+                        {
+                            held.StartStoredPosition = storedStart;
+                            if (sendBaselines && aConst.ApproachRelHealth)
+                                held.StartHealth = (float)aInfo.StartHealth;
+                            if (sendBaselines && aConst.ApproachRelSpawns)
+                                held.StartFrags = aInfo.RelativeSpawnsStart;
+                            if (sendBaselines && aConst.ApproachRelAgeDist)
+                            {
+                                held.StartAgeDelta = (float)startDelay;
+                                held.StartDistanceDelta = (float)(Info.DistanceTraveled - aInfo.StartDistanceTraveled);
+                            }
+                            FlushHeldStagePacket();
+                        }
+                        else
+                        {
+                            FlushHeldStagePacket();
+
+                            var packet = Session.I.ApproachStartStorageSyncPacketPool.Get();
+                            packet.PType = PacketType.ApproachStartStorageSync;
+                            packet.NetId = Info.AdvSyncId;
+                            packet.StageNum = storage.RequestedStage;
+                            packet.StoredAtChangeCount = aInfo.ApproachChangeCount;
+                            packet.StoredPosition = storedStart;
+
+                            if (sendBaselines && aConst.ApproachRelHealth)
+                                packet.StartHealth = (float)aInfo.StartHealth;
+                            if (sendBaselines && aConst.ApproachRelSpawns)
+                                packet.StartFrags = aInfo.RelativeSpawnsStart;
+                            if (sendBaselines && aConst.ApproachRelAgeDist)
+                            {
+                                packet.StartAgeDelta = (float)startDelay;
+                                packet.StartDistanceDelta = (float)(Info.DistanceTraveled - aInfo.StartDistanceTraveled);
+                            }
+
+                            Session.I.PacketsToClient.Add(new Session.PacketInfo
+                            {
+                                Packet = packet,
+                                Entity = Info.Weapon.Comp.CoreEntity,
+                                HasPooledResource = true,
+                            });
+                        }
+                    }
+                }
+                else if (Session.I.AdvSyncClient && aInfo.PendingBaselineStage == storage.RequestedStage)
+                {
+                    var tag = aInfo.PendingBaselineChangeCount;
+                    if (tag < 0 || tag == aInfo.ApproachChangeCount)
+                    {
+                        var elapsedTicks = (double)(Session.I.Tick - aInfo.PendingBaselineTick) + Session.I.ClientOwlTicks;
+                        if (aInfo.PendingStartHealth.HasValue)
+                            aInfo.StartHealth = aInfo.PendingStartHealth.Value;
+                        if (aInfo.PendingStartFrags.HasValue)
+                            aInfo.RelativeSpawnsStart = aInfo.PendingStartFrags.Value;
+                        if (aInfo.PendingStartAgeDelta.HasValue)
+                            aInfo.RelativeAgeStart = Info.RelativeAge - elapsedTicks - aInfo.PendingStartAgeDelta.Value;
+                        if (aInfo.PendingStartDistanceDelta.HasValue)
+                            aInfo.StartDistanceTraveled = Info.DistanceTraveled - elapsedTicks * Velocity.Length() / 60d - aInfo.PendingStartDistanceDelta.Value;
+                    }
+
+                    if (tag < 0 || tag <= aInfo.ApproachChangeCount)
+                        aInfo.PendingBaselineStage = -1;
+                }
+            }
+        }
+
+        private void CountLocalRestart(ApproachConstants approach, bool end1, bool end2, bool end3, bool end4, bool end5)
+        {
+            var def = approach.Definition;
+            var storage = Info.Storage;
+            if (!def.ForceRestart || def.EndEvent != StageEvents.DoNothing && def.EndEvent != StageEvents.ForceRetarget)
+                return;
+
+            var aInfo = storage.ApproachInfo;
+            if (aInfo.LocalRestartArmed)
+                return;
+
+            var stage = storage.RequestedStage;
+            var savedRandom = Info.Random;
+            var restartId = def.RestartCondition == ReInitCondition.MoveToPrevious ? stage : approach.GetRestartId(Info, end1, end2, end3, end4, end5);
+            if (Info.AmmoDef.Const.SyncRandomState)
+                Info.Random = savedRandom;
+            if (restartId != stage)
+            {
+                aInfo.LocalRestartArmed = true;
+                return;
+            }
+
+            aInfo.Storage[stage].RunCount++;
+            aInfo.LocalRestarts++;
         }
 
         private void ApproachEnd(ApproachConstants approach, bool end1, bool end2, bool end3, bool end4, bool end5, ref Vector3D positionB, ref Vector3D positionC, ref Vector3D targetPos)
@@ -1760,8 +1997,14 @@ namespace CoreSystems.Projectiles
             var reStart = def.RestartCondition == ReInitCondition.MoveToPrevious && !isActive || def.RestartCondition == ReInitCondition.ForceRestart;
             var endEvent = def.EndEvent;
 
+            bool updatePos = false;
+            Vector3D sPos = new Vector3D();
+            var endSlot = aConst.ApproachesCount + storage.RequestedStage;
+            var prevEndStored = Vector3D.Zero;
+            var endsProjectile = false;
             if (endEvent == StageEvents.EndProjectile || endEvent == StageEvents.EndProjectileOnRestart && (reStart || !moveForward && hasNextStep))
             {
+                endsProjectile = true;
                 if (def.DockOnEnd)
                     State = ProjectileState.Docking;
                 EndState = EndStates.EarlyEnd;
@@ -1770,25 +2013,27 @@ namespace CoreSystems.Projectiles
             else if (endEvent == StageEvents.StoreDontUse || endEvent == StageEvents.StorePositionDontUse || endEvent == StageEvents.StorePositionA || endEvent == StageEvents.StorePositionB || endEvent == StageEvents.StorePositionC)
             {
 
+                var s = storage.ApproachInfo.Storage[endSlot];
+                prevEndStored = s.StoredPosition;
                 switch (def.StoredEndType)
                 {
                     case RelativeTo.Target:
-                        storage.ApproachInfo.Storage[aConst.ApproachesCount + storage.RequestedStage].StoredPosition = TargetPosition;
+                        s.StoredPosition = TargetPosition;
                         break;
                     case RelativeTo.PositionA:
-                        storage.ApproachInfo.Storage[aConst.ApproachesCount + storage.RequestedStage].StoredPosition = Position;
+                        s.StoredPosition = Position;
                         break;
                     case RelativeTo.Shooter:
                         var blockPos = Info.Weapon.Comp.CoreEntity.PositionComp.WorldAABB.Center;
                         blockPos = !Vector3D.IsZero(blockPos) ? blockPos : Info.Origin;
-                        storage.ApproachInfo.Storage[aConst.ApproachesCount + storage.RequestedStage].StoredPosition = blockPos;
+                        s.StoredPosition = blockPos;
                         break;
                     case RelativeTo.Nothing:
                         var storeC = endEvent == StageEvents.StoreDontUse || endEvent == StageEvents.StorePositionDontUse || endEvent == StageEvents.StorePositionC;
-                        storage.ApproachInfo.Storage[aConst.ApproachesCount + storage.RequestedStage].StoredPosition = storeC ? positionC : endEvent != StageEvents.StorePositionA ? positionB : Position;
+                        s.StoredPosition = storeC ? positionC : endEvent != StageEvents.StorePositionA ? positionB : Position;
                         break;
                     case RelativeTo.MidPoint:
-                        storage.ApproachInfo.Storage[aConst.ApproachesCount + storage.RequestedStage].StoredPosition = Vector3D.Lerp(positionC, positionB, 0.5);
+                        s.StoredPosition = Vector3D.Lerp(positionC, positionB, 0.5);
                         break;
                     case RelativeTo.StoredEndLocalPosition:
                         var gridLocalMatrix = Info.Weapon.Comp.TopEntity.PositionComp.WorldMatrixNormalizedInv;
@@ -1796,18 +2041,33 @@ namespace CoreSystems.Projectiles
                         var storePos = storeB ? positionB : endEvent != StageEvents.StorePositionA ? positionC : Position;
                         Vector3D localPos;
                         Vector3D.Transform(ref storePos, ref gridLocalMatrix, out localPos);
-                        storage.ApproachInfo.Storage[aConst.ApproachesCount + storage.RequestedStage].StoredPosition = localPos;
+                        s.StoredPosition = localPos;
                         break;
                     default:
-                        storage.ApproachInfo.Storage[aConst.ApproachesCount + storage.RequestedStage].StoredPosition = targetPos;
+                        s.StoredPosition = targetPos;
                         break;
                 }
+                sPos = s.StoredPosition;
+                updatePos = true;
 
+                if (Session.I.AdvSyncClient && s.ServerStoredAtChangeCount == storage.ApproachInfo.ApproachChangeCount)
+                {
+                    if (!approach.ReadsOwnStoredEnd)
+                        s.StoredPosition = prevEndStored;
+                    else if (s.ServerStoredPending)
+                    {
+                        s.StoredPosition = s.ServerStoredValue;
+                        s.ServerStoredPending = false;
+                    }
+                }
             }
             else if (endEvent == StageEvents.Refund)
             {
                 if (def.DockOnEnd)
+                {
+                    endsProjectile = true;
                     State = ProjectileState.Docking;
+                }
                 Info.Weapon.Comp.HeatLoss += def.HeatRefund;
 
                 if (Session.I.IsServer && Info.Weapon.Reload.LifetimeLoads > 0 && def.ReloadRefund)
@@ -1816,41 +2076,134 @@ namespace CoreSystems.Projectiles
             else if (endEvent == StageEvents.ForceRetarget)
             {
                 NewTarget();
-                
-                
             }
 
+
+            int runCount = -1;
+            bool actuallyChanged = false;
+            var sameStageRestart = false;
             if (moveForward)
             {
-                ++storage.ApproachInfo.Storage[storage.RequestedStage].RunCount;
+                runCount = storage.ApproachInfo.Storage[storage.RequestedStage].RunCount + 1;
+                storage.ApproachInfo.Storage[storage.RequestedStage].RunCount = runCount;
                 storage.LastActivatedStage = storage.RequestedStage;
                 ++storage.RequestedStage;
+                actuallyChanged = true;
+                storage.ApproachInfo.ApproachChangeCount++;
+                storage.ApproachInfo.LastStageChangeTick = Session.I.Tick;
             }
             else if (reStart || def.ForceRestart)
             {
-                ++storage.ApproachInfo.Storage[storage.RequestedStage].RunCount;
+                runCount = storage.ApproachInfo.Storage[storage.RequestedStage].RunCount + 1;
+                storage.ApproachInfo.Storage[storage.RequestedStage].RunCount = runCount;
                 storage.LastActivatedStage = storage.RequestedStage;
                 var prev = storage.RequestedStage;
                 storage.RequestedStage = def.RestartCondition == ReInitCondition.MoveToPrevious ? prev : approach.GetRestartId(Info, end1, end2, end3, end4, end5);
+                sameStageRestart = prev == storage.RequestedStage;
+                actuallyChanged = true;
+                storage.ApproachInfo.ApproachChangeCount++;
+                storage.ApproachInfo.LastStageChangeTick = Session.I.Tick;
             }
             else if (!hasNextStep)
             {
-                ++storage.ApproachInfo.Storage[storage.RequestedStage].RunCount;
+                runCount = storage.ApproachInfo.Storage[storage.RequestedStage].RunCount + 1;
+                storage.ApproachInfo.Storage[storage.RequestedStage].RunCount = runCount;
                 storage.LastActivatedStage = aConst.Approaches.Length;
                 storage.RequestedStage = aConst.Approaches.Length;
+                actuallyChanged = true;
+                storage.ApproachInfo.ApproachChangeCount++;
+                storage.ApproachInfo.LastStageChangeTick = Session.I.Tick;
             }
-
-            if (Session.I.AdvSyncServer && Info.AdvSyncId != 0)
+            const uint STORE_SYNC_MIN_TICKS = 15;
+            if (Session.I.AdvSyncServer && Info.AdvSyncId != 0 && actuallyChanged)
             {
                 SendAdvSyncPositionPacket();
+
+                if (aConst.SyncApproachChanges && !(sameStageRestart && !updatePos))
+                {
+                    var aInfo = storage.ApproachInfo;
+                    FlushHeldStagePacket();
+
+                    var packet = Session.I.AdvProjectileStageSyncPacketPool.Get();
+                    packet.PType = PacketType.AdvProjectileStageSync;
+
+                    packet.NetId = Info.AdvSyncId;
+                    packet.RequestedStage = storage.RequestedStage;
+                    packet.LastActivatedStage = storage.LastActivatedStage;
+                    packet.ApproachChangeCount = aInfo.ApproachChangeCount;
+
+                    if (updatePos)
+                        packet.StoredPosition = sPos;
+
+                    if (runCount != -1)
+                        packet.RunCount = runCount;
+
+                    aInfo.HeldStagePacket = packet;
+                    aInfo.HeldStageTick = Session.I.Tick;
+
+                    if (endsProjectile || storage.RequestedStage < 0 || storage.RequestedStage >= aConst.ApproachesCount)
+                        FlushHeldStagePacket();
+                }
             }
+            else if (updatePos && approach.ReadsOwnStoredEnd && sPos != prevEndStored && Session.I.AdvSyncServer && Info.AdvSyncId != 0 && aConst.SyncApproachChanges
+                     && Session.I.Tick - storage.ApproachInfo.LastStoreSyncTick >= STORE_SYNC_MIN_TICKS)
+            {
+                storage.ApproachInfo.LastStoreSyncTick = Session.I.Tick;
+                var packet = Session.I.ApproachStartStorageSyncPacketPool.Get();
+                packet.PType = PacketType.ApproachStartStorageSync;
+                packet.NetId = Info.AdvSyncId;
+                packet.StageNum = endSlot;
+                packet.StoredAtChangeCount = storage.ApproachInfo.ApproachChangeCount;
+                packet.StoredPosition = sPos;
+                Session.I.PacketsToClient.Add(new Session.PacketInfo
+                {
+                    Packet = packet,
+                    Entity = Info.Weapon.Comp.CoreEntity,
+                    HasPooledResource = true,
+                });
+            }
+        }
+
+        internal void FlushHeldStagePacket()
+        {
+            var aInfo = Info.Storage.ApproachInfo;
+            var packet = aInfo.HeldStagePacket;
+            if (packet == null)
+                return;
+
+            aInfo.HeldStagePacket = null;
+
+            var aConst = Info.AmmoDef.Const;
+            if (aConst.StageSyncAge)
+                packet.RelativeAge = (float)Info.RelativeAge;
+            if (aConst.StageSyncRandom)
+                packet.Random = Info.Random;
+            packet.AngleVariance = (float)aInfo.AngleVariance;
+            if (aConst.StageSyncHealth)
+                packet.Health = Info.BaseHealthPool;
+            if (aConst.StageSyncFrags)
+            {
+                packet.Frags = Info.Frags;
+                packet.LastFragTime = (float)Info.LastFragTime;
+            }
+
+            var clients = Session.I.ULongListPool.Get();
+            clients.AddList(Info.AdvSyncClients);
+
+            Session.I.PacketsToClient.Add(new Session.PacketInfo
+            {
+                Packet = packet,
+                Entity = Info.Weapon.Comp.CoreEntity,
+                HasPooledResource = true,
+                MustDeliverClients = clients
+            });
         }
 
         private Vector3D ApproachOrbits(ApproachConstants approach, Vector3D orbitCenter, double accelMpsMulti, double speedCapMulti)
         {
             var storage = Info.Storage;
             var pTarget = Info.Target.TargetObject as Projectile;
-            var pValid = pTarget != null && pTarget.State == ProjectileState.Alive;
+            var pValid = pTarget != null && (pTarget.State == ProjectileState.Alive || pTarget.State == ProjectileState.ClientPhantom);
             var eTarget = Info.Target.TargetObject as MyEntity;
 
             var tSource = approach.PositionC == RelativeTo.StoredStartLocalPosition || approach.PositionC == RelativeTo.StoredEndLocalPosition || approach.PositionC == RelativeTo.Shooter;
@@ -2875,6 +3228,12 @@ namespace CoreSystems.Projectiles
             var aConst = Info.AmmoDef.Const;
             var storage = Info.Storage;
             var session = Session.I;
+
+            if (session.AdvSyncClient && aConst.FullSync && Info.AdvSyncId != 0)
+            {
+                storage.PickTarget = false;
+                return false;
+            }
             
             // Determines if the projectile should give up chasing due to exceeding MaxTargets.
             // Only applies if projectile previously had a target and MaxTargets is configured.
@@ -2902,6 +3261,9 @@ namespace CoreSystems.Projectiles
             
             // If true, projectiles are targeted first instead of grids.
             var projectilesHavePriority = aConst.ProjectilesFirst && Info.Ai.EnemyProjectiles;
+
+            var rewindRandom = aConst.FullSync && session.AdvSyncServer;
+            var savedRandom = Info.Random;
             
             if (HadTarget != HadTargetState.Projectile && !projectilesHavePriority)
             {
@@ -2950,6 +3312,9 @@ namespace CoreSystems.Projectiles
                 }
             }
             
+            if (rewindRandom)
+                Info.Random = savedRandom;
+
             // For sync. It is set if anything changed (object, state, position).
             var targetChanged = oldTargetObject != Info.Target.TargetObject ||
                             oldTargetState != Info.Target.TargetState ||

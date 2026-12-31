@@ -13,6 +13,7 @@ using ParallelTasks;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Game;
 using Sandbox.Game.Entities;
+using Sandbox.Game.EntityComponents;
 using Sandbox.ModAPI;
 using Sandbox.ModAPI.Interfaces.Terminal;
 using Sandbox.ModAPI.Weapons;
@@ -115,6 +116,10 @@ namespace CoreSystems
         internal readonly MyConcurrentPool<AdvProjectileSpawnPacket> AdvProjectileSpawnPacketPool = new MyConcurrentPool<AdvProjectileSpawnPacket>(32);
         internal readonly MyConcurrentPool<AdvProjectileDeathPacket> AdvProjectileDeathPacketPool = new MyConcurrentPool<AdvProjectileDeathPacket>(32);
         internal readonly MyConcurrentPool<AdvProjectileUpdateTargetPacket> AdvProjectileUpdateTargetPacketPool = new MyConcurrentPool<AdvProjectileUpdateTargetPacket>(32);
+        internal readonly MyConcurrentPool<DeltaVUsedPacket> DeltaVUsedPacketPool = new MyConcurrentPool<DeltaVUsedPacket>(32);
+        internal readonly MyConcurrentPool<AdvProjectileStageSyncPacket> AdvProjectileStageSyncPacketPool = new MyConcurrentPool<AdvProjectileStageSyncPacket>(32);
+        internal readonly MyConcurrentPool<ApproachStartStorageSyncPacket> ApproachStartStorageSyncPacketPool = new MyConcurrentPool<ApproachStartStorageSyncPacket>(32);
+        internal readonly MyConcurrentPool<List<ulong>> ULongListPool = new MyConcurrentPool<List<ulong>>(32);
         internal readonly Stack<GridGroupMap> GridGroupMapPool = new Stack<GridGroupMap>(64);
 
         internal readonly Stack<Dictionary<object, Weapon>> TrackingDictPool = new Stack<Dictionary<object, Weapon>>();
@@ -146,7 +151,8 @@ namespace CoreSystems
         internal readonly ConcurrentDictionary<IMyAutomaticRifleGun, byte> DelayedHandWeaponsSpawn = new ConcurrentDictionary<IMyAutomaticRifleGun, byte>();
         internal readonly ConcurrentDictionary<MyEntity, Ai> EntityToMasterAi = new ConcurrentDictionary<MyEntity, Ai>();
         internal readonly ConcurrentDictionary<MyEntity, Ai> EntityAIs = new ConcurrentDictionary<MyEntity, Ai>();
-        internal readonly ConcurrentDictionary<long, PlayerMap> Players = new ConcurrentDictionary<long, PlayerMap>();
+        internal readonly ConcurrentDictionary<long, IMyPlayer> Players = new ConcurrentDictionary<long, IMyPlayer>();
+        internal readonly MyTargetFocusComponentDefinition TargetFocusDef = new MyTargetFocusComponentDefinition { AngularToleranceFromCrosshair = 25, FocusSearchMaxDistance = 0 }; // 0 distance is temp
         internal readonly ConcurrentDictionary<long, IMyCharacter> Admins = new ConcurrentDictionary<long, IMyCharacter>();
         internal readonly ConcurrentDictionary<IMyCharacter, IMyPlayer> AdminMap = new ConcurrentDictionary<IMyCharacter, IMyPlayer>();
         internal readonly ConcurrentDictionary<MyCubeGrid, ConcurrentDictionary<WeaponDefinition.TargetingDef.BlockTypes, ConcurrentCachingList<MyCubeBlock>>> GridToBlockTypeMap = new ConcurrentDictionary<MyCubeGrid, ConcurrentDictionary<WeaponDefinition.TargetingDef.BlockTypes, ConcurrentCachingList<MyCubeBlock>>>();
@@ -179,6 +185,9 @@ namespace CoreSystems
         internal readonly Dictionary<string, MyDefinitionId> CoreSystemsDefs = new Dictionary<string, MyDefinitionId>();
         internal readonly Dictionary<string, MyDefinitionId> NpcSafeWeaponDefs = new Dictionary<string, MyDefinitionId>();
         internal readonly Dictionary<uint, Weapon> WeaponLookUp = new Dictionary<uint, Weapon>();
+        internal readonly Dictionary<uint, FragmentLauncher> FragmentLaunchers = new Dictionary<uint, FragmentLauncher>();
+        internal readonly List<uint> ExpiredFragmentLaunchers = new List<uint>();
+        internal readonly Dictionary<ulong, uint> PendingDeltaVUsed = new Dictionary<ulong, uint>();
         internal readonly Dictionary<string, MyStringHash> SubTypeIdHashMap = new Dictionary<string, MyStringHash>();
         internal readonly Dictionary<MyDefinitionId, MyStringHash> VanillaIds = new Dictionary<MyDefinitionId, MyStringHash>(MyDefinitionId.Comparer);
         internal readonly Dictionary<MyStringHash, MyDefinitionId> VanillaCoreIds = new Dictionary<MyStringHash, MyDefinitionId>(MyStringHash.Comparer);
@@ -193,7 +202,7 @@ namespace CoreSystems
         #region Adv Sync Position Networking Fields
         internal readonly Dictionary<ulong, AdvProjectilePositionSyncEntry>  AdvProjectilePositionFramesByNetId = new Dictionary<ulong, AdvProjectilePositionSyncEntry>();
         internal readonly Stack<Queue<AdvProjectilePositionFrame>> AdvProjectilePositionQueuePool = new Stack<Queue<AdvProjectilePositionFrame>>();
-        internal readonly Dictionary<PlayerMap, Queue<AdvProjectilePositionFrame>> AdvProjectilePositionQueueByPlayerMap = new Dictionary<PlayerMap, Queue<AdvProjectilePositionFrame>>();
+        internal readonly Dictionary<ulong, Queue<AdvProjectilePositionFrame>> AdvProjectilePositionQueueBySteamId = new Dictionary<ulong, Queue<AdvProjectilePositionFrame>>();
         #endregion
         internal readonly Dictionary<long, CoreComponent> IdToCompMap = new Dictionary<long, CoreComponent>();
         internal readonly Dictionary<string, MyKeys> KeyMap = new Dictionary<string, MyKeys>();
@@ -202,6 +211,9 @@ namespace CoreSystems
         internal readonly Dictionary<WeaponDefinition, CoreSettings.ServerSettings.WeaponOverride> WeaponValuesMap = new Dictionary<WeaponDefinition, CoreSettings.ServerSettings.WeaponOverride>();
         internal readonly Dictionary<ulong, Projectile> MonitoredProjectiles = new Dictionary<ulong, Projectile>();
         internal readonly Dictionary<ulong, Projectile> ProjectilesByNetId = new Dictionary<ulong, Projectile>();
+        internal readonly Dictionary<ulong, List<PendingStagePacket>> PendingStagePackets = new Dictionary<ulong, List<PendingStagePacket>>();
+        internal readonly Dictionary<ulong, List<PendingApproachStart>> PendingApproachStarts = new Dictionary<ulong, List<PendingApproachStart>>();
+        internal readonly MyConcurrentPool<List<PendingApproachStart>> PendingApproachListPool = new MyConcurrentPool<List<PendingApproachStart>>(32, a => a.Clear());
 
         internal float ClientOwlTicks;
         internal double RateCompensation = 1;

@@ -568,23 +568,23 @@ namespace CoreSystems
         private void PlayerDisconnected(long l)
         {
             PlayerEventId++;
-            PlayerMap removedPlayer;
+            IMyPlayer removedPlayer;
             if (Players.TryRemove(l, out removedPlayer))
             {
                 long playerId;
 
-                if (SteamToPlayer.TryGetValue(removedPlayer.Player.SteamUserId, out playerId))
-                    SteamToPlayer.Remove(removedPlayer.Player.SteamUserId);
+                if (SteamToPlayer.TryGetValue(removedPlayer.SteamUserId, out playerId))
+                    SteamToPlayer.Remove(removedPlayer.SteamUserId);
 
-                PlayerEntityIdInRange.Remove(removedPlayer.Player.SteamUserId);
+                PlayerEntityIdInRange.Remove(removedPlayer.SteamUserId);
                 PlayerDummyTargets.Remove(playerId);
-                if (PlayerControllerMonitor.Remove(removedPlayer.Player))
-                    removedPlayer.Player.Controller.ControlledEntityChanged -= OnPlayerController;
+                if (PlayerControllerMonitor.Remove(removedPlayer))
+                    removedPlayer.Controller.ControlledEntityChanged -= OnPlayerController;
 
                 if (IsServer && MpActive)
                     SendPlayerConnectionUpdate(l, false);
 
-                if (AuthorIds.Contains(removedPlayer.Player.SteamUserId))
+                if (AuthorIds.Contains(removedPlayer.SteamUserId))
                 {
                     ConnectedAuthors.Remove(playerId);
                 }
@@ -596,7 +596,7 @@ namespace CoreSystems
             if (player.IdentityId == id)
             {
                 if (!Players.ContainsKey(id))
-                    BuildPlayerMap(player, id);
+                    Players[id] = player;
 
                 SteamToPlayer[player.SteamUserId] = id;
                 PlayerDummyTargets[id] = new FakeTargets();
@@ -626,17 +626,6 @@ namespace CoreSystems
                 return false;
             }
             return false;
-        }
-
-        private void BuildPlayerMap(IMyPlayer player, long id)
-        {
-            MyTargetFocusComponent targetFocus = null;
-            MyTargetLockingComponent targetLock = null;
-            if (player.Character != null) {
-                player.Character.Components.TryGet(out targetFocus);
-                player.Character.Components.TryGet(out targetLock);
-            }
-            Players[id] = new PlayerMap { Player = player, PlayerId = id, TargetFocus = targetFocus, TargetLock = targetLock};
         }
 
         internal void OnPlayerControl(MyEntity exitEntity, MyEntity enterEntity)

@@ -314,6 +314,26 @@ namespace CoreSystems.Support
         internal int ModelRotateMaxAge;
         internal float ModelMaxRotateSpeed;
         internal bool Active;
+        internal int PendingBaselineStage = -1;
+        internal int PendingBaselineChangeCount = -1;
+        internal uint PendingBaselineTick;
+        internal float? PendingStartHealth;
+        internal int? PendingStartFrags;
+        internal float? PendingStartAgeDelta;
+        internal float? PendingStartDistanceDelta;
+        internal int ApproachChangeCount;
+        internal int LastSyncedChangeCount;
+        internal bool HasServerSnapshot;
+        internal int ServerSnapshotCount;
+        internal int ServerSnapshotRequested;
+        internal int ServerSnapshotLastActivated;
+        internal uint ServerSnapshotTick;
+        internal uint LastStageChangeTick;
+        internal int LocalRestarts;
+        internal bool LocalRestartArmed;
+        internal uint LastStoreSyncTick;
+        internal AdvProjectileStageSyncPacket HeldStagePacket;
+        internal uint HeldStageTick;
         internal void Clean(ProInfo info)
         {
             for (int i = 0; i < Storage.Length; i++)
@@ -321,6 +341,9 @@ namespace CoreSystems.Support
                 var s = Storage[i];
                 s.RunCount = 0;
                 s.StoredPosition = Vector3D.Zero;
+                s.ServerStoredAtChangeCount = -1;
+                s.ServerStoredValue = Vector3D.Zero;
+                s.ServerStoredPending = false;
             }
 
             TargetPos = Vector3D.Zero;
@@ -341,7 +364,32 @@ namespace CoreSystems.Support
             StartHealth = 0;
             ModelMaxRotateSpeed = 0;
             Active = false;
+            PendingBaselineStage = -1;
+            PendingBaselineChangeCount = -1;
+            PendingBaselineTick = 0;
+            PendingStartHealth = null;
+            PendingStartFrags = null;
+            PendingStartAgeDelta = null;
+            PendingStartDistanceDelta = null;
             NavTargetBound = new BoundingSphereD(Vector3D.Zero, 0);
+            ApproachChangeCount = 0;
+            LastSyncedChangeCount = 0;
+            HasServerSnapshot = false;
+            ServerSnapshotCount = 0;
+            ServerSnapshotRequested = 0;
+            ServerSnapshotLastActivated = 0;
+            ServerSnapshotTick = 0;
+            LastStageChangeTick = 0;
+            LocalRestarts = 0;
+            LocalRestartArmed = false;
+            LastStoreSyncTick = 0;
+            if (HeldStagePacket != null)
+            {
+                HeldStagePacket.CleanUp();
+                Session.I.AdvProjectileStageSyncPacketPool.Return(HeldStagePacket);
+                HeldStagePacket = null;
+            }
+            HeldStageTick = 0;
             info.AmmoDef.Const.ApproachInfoPool.Push(this);
         }
 
@@ -349,9 +397,28 @@ namespace CoreSystems.Support
         {
             internal int RunCount;
             internal Vector3D StoredPosition;
+            internal int ServerStoredAtChangeCount = -1;
+            internal Vector3D ServerStoredValue;
+            internal bool ServerStoredPending;
         }
     }
-
+    internal struct PendingStagePacket
+    {
+        public AdvProjectileStageSyncPacket Packet;
+        public uint Tick;
+    }
+    internal struct PendingApproachStart
+    {
+        public int Slot;
+        public Vector3D? StoredPosition;
+        public int? StoredAtChangeCount;
+        public bool HasBaselines;
+        public float? Health;
+        public int? Frags;
+        public float? AgeDelta;
+        public float? DistanceDelta;
+        public uint Tick;
+    }
     internal class DroneInfo
     {
 
@@ -571,6 +638,12 @@ namespace CoreSystems.Support
                 frag.SyncId = info.AdvSyncId;
                 frag.SyncedFrags = ++info.SyncedFrags;
 
+                if (Session.I.AdvSyncServer && ammoDef.Const.FullSync && info.AdvSyncClients.Count > 0) // (temp fix) we love launcher destroyed desync bugs!!!!
+                {
+                    frag.ParentClients = Session.I.ULongListPool.Get();
+                    frag.ParentClients.AddList(info.AdvSyncClients);
+                }
+
                 frag.Depth = (ushort) (info.SpawnDepth + 1);
 
                 frag.TestModeShot = info.TestModeShot;
@@ -621,7 +694,7 @@ namespace CoreSystems.Support
                 var aDef = frag.AmmoDef;
                 var aConst = aDef.Const;
 
-                if (session.AdvSyncClient && aConst.FullSync)
+                if (session.AdvSyncClient && aConst.FullSync && !frag.FromServer)
                 {
                     session.Projectiles.FragmentPool.Push(frag);
                     continue;
@@ -690,14 +763,29 @@ namespace CoreSystems.Support
                     spawnPacket.TargetInfo = AdvSyncTargetInfo.FromProjectile(p);
                     spawnPacket.SpawnDepth = frag.Depth;
                     spawnPacket.RandomState = info.Random;
+                    spawnPacket.OriginUp = info.OriginUp;
                     
                     Session.I.PacketsToClient.Add(new Session.PacketInfo
                     {
                         Packet = spawnPacket,
                         Entity = frag.Weapon.Comp.CoreEntity,
                         HasPooledResource = true,
-                        DeliveredClients = info.AdvSyncClients
+                        DeliveredClients = info.AdvSyncClients,
+                        MustDeliverClients = frag.ParentClients
                     });
+                    frag.ParentClients = null;
+                }
+
+                if (frag.FromServer)
+                {
+                    frag.FromServer = false;
+                    info.AdvSyncId = frag.NetId;
+                    session.ProjectilesByNetId[info.AdvSyncId] = p;
+                    if (session.PendingDeltaVUsed.Remove(info.AdvSyncId))
+                        info.TotalAcceleration = double.MaxValue;
+                    info.ShieldProc = frag.Random;
+                    frag.TargetInfo.ApplyTo(p);
+                    info.AcquiredEntity = !aConst.OverrideTarget && target.TargetState == Target.TargetStates.IsEntity;
                 }
 
                 spawned++;
@@ -743,7 +831,20 @@ namespace CoreSystems.Support
         internal ulong SyncId;
         internal ushort SyncedFrags;
         internal long TopEntityId;
+        internal List<ulong> ParentClients;
+        internal bool FromServer;
+        internal ulong NetId;
+        internal AdvSyncTargetInfo TargetInfo;
 
+    }
+
+    internal class FragmentLauncher
+    {
+        internal Weapon Weapon;
+        internal Ai Ai;
+        internal long FactionId;
+        internal int SceneVersion;
+        internal long ExpireTick;
     }
 
     public struct ApproachDebug
