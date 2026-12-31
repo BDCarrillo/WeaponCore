@@ -589,7 +589,7 @@ namespace CoreSystems.Projectiles
             var ai = Info.Ai;
             var session = Session.I;
             var speedCapMulti = 1d;
-            var totalAccelSq = aConst.MaxAccelerationSqr;
+            var totalAccel = aConst.MaxAcceleration;
             var deAccelMulti = 1d;
 
             if (aConst.TimedFragments && Info.SpawnDepth < aConst.FragMaxChildren && Info.RelativeAge >= aConst.FragStartTime && Info.RelativeAge - Info.LastFragTime > aConst.FragInterval && Info.Frags < aConst.MaxFrags && State <= ProjectileState.Detonate)
@@ -770,7 +770,7 @@ namespace CoreSystems.Projectiles
                 
                 if (aConst.HasApproaches && (s.ApproachInfo.Active || s.RequestedStage == -1))
                 {
-                    ProcessApproach(ref accelMpsMulti, ref speedCapMulti, ref disableAvoidance, ref zeroEffortNav, TargetPosition, s.LastActivatedStage, targetLock, ref totalAccelSq, ref deAccelMulti);
+                    ProcessApproach(ref accelMpsMulti, ref speedCapMulti, ref disableAvoidance, ref zeroEffortNav, TargetPosition, s.LastActivatedStage, targetLock, ref totalAccel, ref deAccelMulti);
                     s.ApproachInfo.Active = s.RequestedStage < aConst.ApproachesCount && s.RequestedStage >= 0;
                 }
 
@@ -796,7 +796,7 @@ namespace CoreSystems.Projectiles
                 Vector3D commandedAccel;
                 Vector3D missileToTargetNorm = Vector3D.Zero;
                 var fastEnoughToTurn = VelocityLengthSqr >= aConst.MinTurnSpeedSqr;
-                if (!aConst.NoSteering && fastEnoughToTurn && Info.TotalAcceleration <= totalAccelSq)
+                if (!aConst.NoSteering && fastEnoughToTurn && Info.TotalAcceleration <= totalAccel)
                 {
                     Vector3D targetAcceleration = Vector3D.Zero;
                     if (s.LastVelocity.HasValue)
@@ -1013,13 +1013,13 @@ namespace CoreSystems.Projectiles
                 proposedVel = (useLegacy ? Direction : Vector3D.Normalize(proposedVel)) * speedCap; //Decoupled Direction except for legacy
                 VelocityLengthSqr = proposedVel.LengthSquared();
             }
-            else if (Info.TotalAcceleration <= totalAccelSq)
+            else if (Info.TotalAcceleration <= totalAccel)
             {
-                Info.TotalAcceleration += (proposedVel - PrevVelocity1).LengthSquared();
-                if (Info.TotalAcceleration > totalAccelSq && aConst.SyncTotalAcceleration && Info.AdvSyncId != 0)
+                Info.TotalAcceleration += (proposedVel - Velocity).Length();
+                if (Info.TotalAcceleration > totalAccel && aConst.SyncTotalAcceleration && Info.AdvSyncId != 0)
                 {
                     if (Session.I.AdvSyncClient)
-                        Info.TotalAcceleration = totalAccelSq;
+                        Info.TotalAcceleration = totalAccel;
                     else if (Session.I.AdvSyncServer)
                     {
                         var packet = Session.I.DeltaVUsedPacketPool.Get();
@@ -1041,7 +1041,7 @@ namespace CoreSystems.Projectiles
             }
             PrevVelocity0 = PrevVelocity1;
             PrevVelocity1 = Velocity;
-            if (Info.TotalAcceleration > totalAccelSq)
+            if (Info.TotalAcceleration > totalAccel)
                 proposedVel = Velocity;
 
             Velocity = proposedVel;
@@ -1092,7 +1092,7 @@ namespace CoreSystems.Projectiles
             return true;
         }
 
-        private void ProcessApproach(ref double accelMpsMulti, ref double speedCapMulti, ref bool disableAvoidance, ref bool zeroEffortNav, Vector3D targetPos, int lastActiveStage, bool targetLock, ref double totalAccelSq, ref double deAccelMulti)
+        private void ProcessApproach(ref double accelMpsMulti, ref double speedCapMulti, ref bool disableAvoidance, ref bool zeroEffortNav, Vector3D targetPos, int lastActiveStage, bool targetLock, ref double totalAccel, ref double deAccelMulti)
         {
             var s = Session.I;
             var aConst = Info.AmmoDef.Const;
@@ -1460,7 +1460,7 @@ namespace CoreSystems.Projectiles
                 {
                     accelMpsMulti = aConst.AccelInMetersPerSec * approach.AccelMulti;
                     speedCapMulti = approach.SpeedCapMulti;
-                    totalAccelSq *= approach.TotalAccelMultiSq;
+                    totalAccel *= approach.TotalAccelMulti;
                     deAccelMulti = approach.DeAccelMulti;
 
                     var fwdDestDir = approach.Forward == FwdRelativeTo.ForwardElevationDirection;

@@ -247,13 +247,13 @@ namespace CoreSystems.Projectiles
                                 p.VelocityLengthSqr = newVel.LengthSquared();
                                 if (p.VelocityLengthSqr > maxSpeedSqr)
                                     newVel = p.Direction * curMaxSpeed;
-                                else if (info.TotalAcceleration <= aConst.MaxAccelerationSqr)
+                                else if (info.TotalAcceleration <= aConst.MaxAcceleration)
                                 {
-                                    info.TotalAcceleration += (newVel - p.PrevVelocity1).LengthSquared();
-                                    if (info.TotalAcceleration > aConst.MaxAccelerationSqr && aConst.SyncTotalAcceleration && info.AdvSyncId != 0)
+                                    info.TotalAcceleration += (newVel - p.Velocity).Length();
+                                    if (info.TotalAcceleration > aConst.MaxAcceleration && aConst.SyncTotalAcceleration && info.AdvSyncId != 0)
                                     {
                                         if (Session.I.AdvSyncClient)
-                                            info.TotalAcceleration = aConst.MaxAccelerationSqr;
+                                            info.TotalAcceleration = aConst.MaxAcceleration;
                                         else if (Session.I.AdvSyncServer)
                                         {
                                             var packet = Session.I.DeltaVUsedPacketPool.Get();
@@ -274,7 +274,7 @@ namespace CoreSystems.Projectiles
                                     }
                                 }
 
-                                if (info.TotalAcceleration > aConst.MaxAccelerationSqr)
+                                if (info.TotalAcceleration > aConst.MaxAcceleration)
                                     newVel = p.Velocity;
                             }
 

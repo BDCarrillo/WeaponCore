@@ -375,7 +375,6 @@ namespace CoreSystems.Support
         public readonly double HeatModifier;
         public readonly double AccelInMetersPerSec;
         public readonly double MaxAcceleration;
-        public readonly double MaxAccelerationSqr;
         public readonly double OffsetMinRangeSqr;
         public readonly double FutureIntersectionRange;
         public readonly double ShieldHeatScaler;
@@ -515,7 +514,6 @@ namespace CoreSystems.Support
             AccelInMetersPerSec = ammo.AmmoDef.Trajectory.AccelPerSec;
             DeltaVelocityPerTick = AccelInMetersPerSec * MyEngineConstants.PHYSICS_STEP_SIZE_IN_SECONDS;
             MaxAcceleration = ammo.AmmoDef.Trajectory.TotalAcceleration > 0 ? ammo.AmmoDef.Trajectory.TotalAcceleration : double.MaxValue;
-            MaxAccelerationSqr = MaxAcceleration * MaxAcceleration;
 
             MaxObjectsHit = ammo.AmmoDef.ObjectsHit.MaxObjectsHit > 0 ? ammo.AmmoDef.ObjectsHit.MaxObjectsHit : int.MaxValue;
             ArmOnlyOnEolHit = ammo.AmmoDef.AreaOfDamage.EndOfLife.ArmOnlyOnHit;
@@ -2282,7 +2280,7 @@ namespace CoreSystems.Support
         public readonly double LeadDistance;
         public readonly double AccelMulti;
         public readonly double SpeedCapMulti;
-        public readonly double TotalAccelMultiSq;
+        public readonly double TotalAccelMulti;
         public readonly double DeAccelMulti;
 
         public readonly double Start1Value;
@@ -2406,7 +2404,7 @@ namespace CoreSystems.Support
 
 
             DeAccelMulti = def.DeAccelMulti != 0 ? def.DeAccelMulti : 1d;
-            TotalAccelMultiSq = def.TotalAccelMulti > 0 ? def.TotalAccelMulti * def.TotalAccelMulti : 1d;
+            TotalAccelMulti = def.TotalAccelMulti > 0 ? def.TotalAccelMulti : 1d;
 
             bool usesHealth = false, usesRelHealth = false, usesSpawns = false, usesFragTiming = false, usesAbsAge = false, usesAgeDist = PushLeadByTravelDistance;
             var conditions = new[] { StartCon1, StartCon2, EndCon1, EndCon2, EndCon3, EndCon4, EndCon5 };
